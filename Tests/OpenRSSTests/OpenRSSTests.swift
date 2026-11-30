@@ -1,0 +1,137 @@
+import WebKit
+import XCTest
+@testable import OpenRSS
+
+final class OpenRSSTests: XCTestCase {
+    func testRSS() throws {
+        let xml = """
+        <rss><channel><title>Site</title>
+        <item><title>One</title><link>https://a.test/1</link><pubDate>Mon, 02 Jan 2006 15:04:05 +0000</pubDate>
+        <dc:creator>Ann</dc:creator><description><![CDATA[<p>Hello &amp; bye</p>]]></description></item>
+        </channel></rss>
+        """
+        let result = try FeedClient.parse(Data(xml.utf8))
+        XCTAssertEqual(result.title, "Site")
+        XCTAssertEqual(result.articles.count, 1)
+        XCTAssertEqual(result.articles[0].link, "https://a.test/1")
+        XCTAssertEqual(result.articles[0].author, "Ann")
+        XCTAssertNotNil(result.articles[0].pubDate)
+        XCTAssertEqual(summarize(result.articles[0].content), "Hello & bye")
+    }
+
+    func testAtom() throws {
+        let xml = """
+        <feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>
+        <entry><title>Two</title><link rel="alternate" href="https://b.test/2"/><id>x</id>
+        <published>2024-05-01T10:00:00Z</published><author><name>Bob</name><email>b@b.test</email></author>
+        <content type="html">&lt;p&gt;Body&lt;/p&gt;</content></entry></feed>
+        """
+        let result = try FeedClient.parse(Data(xml.utf8))
+        XCTAssertEqual(result.title, "Blog")
+        XCTAssertEqual(result.articles[0].link, "https://b.test/2")
+        XCTAssertEqual(result.articles[0].author, "Bob")
+        XCTAssertEqual(result.articles[0].authorEmail, "b@b.test")
+        XCTAssertEqual(result.articles[0].content, "<p>Body</p>")
+    }
+
+    func testJSONFeed() throws {
+        let json = #"{"title":"J","items":[{"id":"1","url":"https://c.test/3","title":"Three","content_html":"<p>x</p>","date_published":"2024-05-01T10:00:00Z","authors":[{"name":"Cy"}]}]}"#
+        let result = try FeedClient.parse(Data(json.utf8))
+        XCTAssertEqual(result.title, "J")
+        XCTAssertEqual(result.articles[0].author, "Cy")
+        XCTAssertEqual(result.articles[0].link, "https://c.test/3")
+    }
+
+    func testNotAFeed() {
+        XCTAssertThrowsError(try FeedClient.parse(Data("<html><body>hi</body></html>".utf8)))
+    }
+
+    func testKeywordsAndRanking() {
+        XCTAssertEqual(keywords(in: #"android "zero day", a"#), ["android", "zero day"])
+        let row = { (id: Int64, text: String) in
+            (article: Article(id: id, feedID: 1, feedTitle: "", link: "", title: "", author: "", pubDate: nil, summary: "", read: false), text: text)
+        }
+        let ranked = rank([row(1, "an android bug"), row(2, "android zero day exploit"), row(3, "cooking")], keywords: ["android", "zero day"])
+        XCTAssertEqual(ranked.map(\.article.id), [2, 1])
+        XCTAssertEqual(ranked[0].matched, 2)
+    }
+
+    func testDatabaseRoundTripAndSearchIndex() throws {
+        let path = NSTemporaryDirectory() + UUID().uuidString + ".db"
+        let db = try Database(path: path)
+        try db.run("INSERT INTO feeds(url, title) VALUES(?, ?)", ["https://a.test/feed", "Site"])
+        try db.run(
+            "INSERT INTO articles(feed_id, link, title, summary, content, fetched_at) VALUES(?, ?, ?, ?, ?, ?)",
+            [db.lastInsertID, "https://a.test/1", "Zero day found", "", "details about android", Date().sqlText]
+        )
+        let hits = try db.query("SELECT rowid FROM articles_fts WHERE articles_fts MATCH ?", ["\"zero day\""]) { $0.int(0) }
+        XCTAssertEqual(hits.count, 1)
+        try db.run("DELETE FROM feeds")
+        XCTAssertEqual(try db.query("SELECT count(*) FROM articles") { $0.int(0) }, [0])
+    }
+
+    func testDiscoverFeedFromWebsite() {
+        let html = #"<html><head><link rel="stylesheet" href="/a.css"><LINK rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>"#
+        let url = FeedClient.discoverFeed(in: Data(html.utf8), base: URL(string: "https://x.test/blog")!)
+        XCTAssertEqual(url?.absoluteString, "https://x.test/feed.xml")
+        XCTAssertNil(FeedClient.discoverFeed(in: Data("<html></html>".utf8), base: URL(string: "https://x.test")!))
+    }
+
+    @MainActor
+    func testAdRulesCompileAndHideAdContainers() async throws {
+        let list = try await WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "test-reader", encodedContentRuleList: PageCleaner.ruleJSON
+        )
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(try XCTUnwrap(list))
+        let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: configuration)
+        let window = NSWindow(contentRect: web.frame, styleMask: [], backing: .buffered, defer: false)
+        window.contentView = web
+        web.loadHTMLString(#"<div class="advertisement" id="a">Buy</div><p id="b">Story</p>"#, baseURL: nil)
+        try await Task.sleep(for: .seconds(1))
+
+        let script = "getComputedStyle(document.getElementById('a')).display + '/' + getComputedStyle(document.getElementById('b')).display"
+        let display = try await web.evaluateJavaScript(script) as? String
+        XCTAssertEqual(display, "none/block")
+    }
+
+    func testExtractorKeepsArticleAndDropsPageJunk() throws {
+        let paragraph = String(repeating: "A real sentence about the story that goes on for a while. ", count: 8)
+        let html = """
+        <html><head><script>window.cookieBanner()</script></head><body>
+        <nav><a href="/">Home</a> Subscribe to our nav menu</nav>
+        <div id="cmp-overlay" class="cookie-consent">Consent to Cookies and Data Processing <button>Accept all</button></div>
+        <div class="page"><div class="entry">
+          <h1>The Real Title</h1>
+          <p>\(paragraph)</p>
+          <div class="author-box"><p>By Dipan Saha, a writer at the site. Sign in to your MakeUseOf account</p></div>
+          <p>Keep up with SlashGear: follow us everywhere.</p>
+          <div class="ad-slot">Advertisement: buy things</div>
+          <p>\(paragraph)</p>
+          <img data-src="https://img.test/photo.jpg" alt="Photo">
+          <img src="https://track.test/p.gif" width="1" height="1">
+          <p>\(paragraph) <a href="javascript:alert(1)">bad</a> <a href="https://ok.test/x">good</a></p>
+        </div></div>
+        <aside><p>\(paragraph)</p></aside>
+        </body></html>
+        """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8), title: "The Real Title"))
+        XCTAssertTrue(result.contains("A real sentence about the story"))
+        XCTAssertFalse(result.contains("The Real Title"))
+        XCTAssertFalse(result.contains("Sign in to your"))
+        XCTAssertFalse(result.contains("Keep up with"))
+        XCTAssertTrue(result.contains(#"src="https://img.test/photo.jpg""#))
+        XCTAssertTrue(result.contains(#"href="https://ok.test/x""#))
+        XCTAssertFalse(result.contains("javascript:"))
+        XCTAssertFalse(result.contains("track.test"))
+        XCTAssertFalse(result.contains("Consent"))
+        XCTAssertFalse(result.contains("Advertisement"))
+        XCTAssertFalse(result.contains("Subscribe"), result)
+        XCTAssertFalse(result.contains("<script"))
+    }
+
+    func testExtractorGivesUpOnThinPages() {
+        XCTAssertNil(ArticleExtractor.extract(from: Data("<html><body><p>Too short.</p></body></html>".utf8)))
+    }
+}
+

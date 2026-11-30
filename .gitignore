@@ -1,17 +1,4 @@
-# Macos
 .DS_Store
-
-# Build output
-/openrss
-
-# Runtime data
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
-/imagecache/
-
-# Test tools
-run.sh
-shell.nix
-*_test.go
+.build/
+.swiftpm/
+OpenRSS.app
