@@ -3,6 +3,9 @@ import XCTest
 @testable import OpenRSS
 
 final class OpenRSSTests: XCTestCase {
+import XCTest
+
+final class FeedParserTests: XCTestCase {
     func testRSS() throws {
         let xml = """
         <rss><channel><title>Site</title>
@@ -46,14 +49,23 @@ final class OpenRSSTests: XCTestCase {
         XCTAssertThrowsError(try FeedClient.parse(Data("<html><body>hi</body></html>".utf8)))
     }
 
-    func testKeywordsAndRanking() {
-        XCTAssertEqual(keywords(in: #"android "zero day", a"#), ["android", "zero day"])
-        let row = { (id: Int64, text: String) in
-            (article: Article(id: id, feedID: 1, feedTitle: "", link: "", title: "", author: "", pubDate: nil, summary: "", read: false), text: text)
+    func testDiscoverFeedFromWebsite() {
+        let html =
+            #"<html><head><link rel="stylesheet" href="/a.css"><LINK rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>"#
+        let url = FeedClient.discoverFeed(
+            in: Data(html.utf8), base: URL(string: "https://x.test/blog")!)
+        XCTAssertEqual(url?.absoluteString, "https://x.test/feed.xml")
+        XCTAssertNil(
+            FeedClient.discoverFeed(
+                in: Data("<html></html>".utf8),
+                base: URL(string: "https://x.test")!))
+    }
+
         }
         let ranked = rank([row(1, "an android bug"), row(2, "android zero day exploit"), row(3, "cooking")], keywords: ["android", "zero day"])
         XCTAssertEqual(ranked.map(\.article.id), [2, 1])
         XCTAssertEqual(ranked[0].matched, 2)
+}
     }
 
     func testDatabaseRoundTripAndSearchIndex() throws {

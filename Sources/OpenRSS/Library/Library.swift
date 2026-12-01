@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import Observation
 
 @MainActor @Observable
 final class Library {
@@ -17,7 +16,11 @@ final class Library {
     var query = ""
 
     var articleCap = 0 {
-        didSet { try? db.run("UPDATE settings SET article_cap = ? WHERE id = 1", [articleCap]) }
+        didSet {
+            try? db.run(
+                "UPDATE settings SET article_cap = ? WHERE id = 1", [articleCap]
+            )
+        }
     }
 
     var selectedFeed: Int64 = 0 {
@@ -43,8 +46,10 @@ final class Library {
         return unreadOnly ? articles.filter { !$0.read || $0.id == selectedArticle } : articles
     }
 
+    var totalUnread: Int { unread.values.reduce(0, +) }
+
     var unreadCount: Int {
-        selectedFeed > 0 ? unread[selectedFeed] ?? 0 : unread.values.reduce(0, +)
+        selectedFeed == 0 ? totalUnread : articles.filter { !$0.read }.count
     }
 
     var matchBadges: [Int64: String] {
@@ -92,4 +97,7 @@ final class Library {
         let totalUnread = unread.values.reduce(0, +)
         NSApplication.shared.dockTile.badgeLabel = totalUnread > 0 ? "\(totalUnread)" : nil
     }
+}
+
+extension String {
 }

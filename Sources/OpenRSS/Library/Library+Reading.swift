@@ -1,14 +1,14 @@
+import AppKit
 import Foundation
 
 extension Library {
-    func fullArticle(_ id: Int64) -> (article: Article, content: String, authorLine: String)? {
+    func fullArticle(_ id: Int64) -> (article: Article, content: String)? {
         try? db.query(
             "SELECT \(Article.columns), a.content FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE a.id = ?",
             [id]
-        ) { (row) -> (article: Article, content: String, authorLine: String) in
-            let article = Article(row: row)
-            return (article, row.text(9), article.author)
-        }.first
+        ) { (Article(row: $0), $0.text(9)) }.first
+    }
+
     }
 
     func setRead(_ id: Int64, _ read: Bool) {
@@ -24,6 +24,11 @@ extension Library {
         } else {
             try? db.run("UPDATE articles SET read = 1")
         }
+    func markFeedRead(_ id: Int64) {
+        let filter = scope(for: id)
+        try? db.run(
+            "UPDATE articles AS a SET read = 1 WHERE \(filter.sql)", filter.args
+        )
         loadArticles()
     }
 
