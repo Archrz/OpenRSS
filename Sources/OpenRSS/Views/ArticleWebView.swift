@@ -58,15 +58,19 @@ struct ArticleWebView: NSViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
-        var loaded: Int64?
+        var loaded: String?
 
         func webView(
             _ webView: WKWebView,
             decidePolicyFor action: WKNavigationAction,
             preferences: WKWebpagePreferences,
-            decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
+            decisionHandler:
+                @escaping (WKNavigationActionPolicy, WKWebpagePreferences) ->
+                Void
         ) {
-            if action.navigationType == .linkActivated, let url = action.request.url {
+            if action.navigationType == .linkActivated,
+                let url = action.request.url
+            {
                 NSWorkspace.shared.open(url)
                 decisionHandler(.cancel, preferences)
                 return

@@ -60,31 +60,30 @@ enum ArticleExtractor {
             .replacingOccurrences(of: "</(" + tags + ")\\s*>", with: "</div>", options: [.regularExpression, .caseInsensitive])
     }
 
-    private static func letters(_ text: String) -> String {
+    static func letters(_ text: String) -> String {
         String(text.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 
-    private static func markPath(toHeadingMatching title: String, in root: XMLElement) {
-        let wanted = letters(title)
-        guard !wanted.isEmpty, let headings = try? root.nodes(forXPath: "//h1 | //h2") else { return }
-        guard let heading = headings.first(where: { letters($0.stringValue ?? "") == wanted }) else { return }
+    static func tag(_ element: XMLElement) -> String {
+        (element.attribute(forName: "data-tag")?.stringValue ?? element.name
+            ?? "").lowercased()
+    }
+}
 
-        var node = heading.parent
-        while let element = node as? XMLElement {
-            element.addAttribute(XMLNode.attribute(withName: "data-title-path", stringValue: "1") as! XMLNode)
-            node = element.parent
+extension XMLNode {
+    var trimmedText: String {
+        (stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
         }
     }
 
     private static func scoresInsideArticle(_ scores: [(element: XMLElement, score: Int)]) -> [(element: XMLElement, score: Int)] {
         let marked = scores.filter { $0.element.attribute(forName: "data-title-path") != nil && $0.score >= minimumLength }
         guard let anchor = marked.max(by: { $0.element.level < $1.element.level })?.element else { return scores }
+import Foundation
 
-        return scores.filter { entry in
-            var node: XMLNode? = entry.element
-            while let current = node {
-                if current === anchor { return true }
-                node = current.parent
+extension ArticleExtractor {
             }
             return false
         }
@@ -125,17 +124,72 @@ enum ArticleExtractor {
         return text.count <= 1000 && text.firstMatch(of: junkPhrases) != nil
     }
 
-    private static func paragraphLength(_ element: XMLElement) -> Int {
-        var scores: [(element: XMLElement, score: Int)] = []
+    private static func linkDensity(_ element: XMLElement) -> Double {
+        func measure(_ node: XMLNode, insideLink: Bool) -> (
+            total: Int, linked: Int
+        ) {
+            guard let element = node as? XMLElement else {
+                let length = node.trimmedText.count
+                return (length, insideLink ? length : 0)
+            }
+            let isLink = insideLink || tag(element) == "a"
+            return (element.children ?? []).reduce((0, 0)) { sum, child in
+                let part = measure(child, insideLink: isLink)
+                return (sum.0 + part.total, sum.1 + part.linked)
+            }
+        }
+        let result = measure(element, insideLink: false)
+        return result.total == 0
+            ? 0 : Double(result.linked) / Double(result.total)
+    }
+}
+import Foundation
+
+extension ArticleExtractor {
+    static let minimumLength = 300
+    static let containerTags: Set<String> = [
+        "article", "main", "div", "section", "body",
+    ]
+    static let droppedTags: Set<String> = [
+        "script", "style", "form", "iframe", "noscript", "button", "svg",
+        "select", "input", "dialog", "template", "video", "object",
+        "embed",
+    ]
+    static let structuralTags: Set<String> = [
+        "nav", "aside", "header", "footer",
+    ]
+    static let keptTags: Set<String> = ["article", "main", "body", "html"]
+    static let noiseWords: Set<String> = [
+        "ad", "ads", "advert", "advertisement", "sponsored", "promo",
+        "newsletter", "related", "share", "social", "comments", "comment",
+        "subscribe", "author", "byline", "avatar", "headshot", "outbrain",
+        "taboola", "cookie", "consent", "gdpr", "popup", "modal",
+    ]
+    static let voidTags: Set<String> = ["br", "hr", "img"]
+    static let blockTags: Set<String> = [
+        "div", "ul", "ol", "li", "p", "section", "table", "tr", "td", "figure",
+    ]
+}
+import Foundation
+
+extension ArticleExtractor {
+    typealias Scored = (element: XMLElement, score: Int)
+
         return score(element, into: &scores)
     }
 
-    private static func score(_ node: XMLNode, into scores: inout [(element: XMLElement, score: Int)]) -> Int {
+    static func score(_ node: XMLNode, into scores: inout [Scored]) -> Int {
         guard let element = node as? XMLElement else { return 0 }
-        var total = (element.children ?? []).reduce(0) { $0 + score($1, into: &scores) }
+        var total = (element.children ?? []).reduce(0) {
+            $0 + score($1, into: &scores)
+        }
         if element.name?.lowercased() == "p" {
-            let length = (element.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).count
+            let length = element.trimmedText.count
             total += length > 40 ? length : 0
+        } else {
+            let own = (element.children ?? []).filter { $0.kind == .text }
+                .reduce(0) { $0 + $1.trimmedText.count }
+            if own >= 200 { total += own }
         }
         scores.append((element, total))
         return total
@@ -148,6 +202,13 @@ enum ArticleExtractor {
         let strong = containers.filter { Double($0.score) >= Double(top) * 0.8 }
         let articles = strong.filter { tag($0.element) == "article" }
         return (articles.isEmpty ? strong : articles).max { $0.element.level < $1.element.level }?.element
+}
+import Foundation
+
+extension ArticleExtractor {
+    struct SerializeState {
+        var seen = Set<String>()
+        var cutOff = false
     }
 
     private static func serialize(_ node: XMLNode, seen: inout Set<String>) -> String {
@@ -178,20 +239,22 @@ enum ArticleExtractor {
 
     private static func imageSource(_ image: XMLElement) -> String? {
         let isTiny = ["width", "height"].contains { name in
-            Int(image.attribute(forName: name)?.stringValue ?? "").map { $0 <= 2 } ?? false
+            Int(image.attribute(forName: name)?.stringValue ?? "").map {
+                $0 <= 2
+            } ?? false
         }
         guard !isTiny else { return nil }
 
-        for name in ["src", "data-src", "data-lazy-src", "data-original"] {
-            if let value = safeURL(image.attribute(forName: name)?.stringValue) { return value }
-        }
-        return nil
+        return ["src", "data-src", "data-lazy-src", "data-original"].lazy
+            .compactMap { safeURL(image.attribute(forName: $0)?.stringValue) }
+            .first
     }
 
     private static func safeURL(_ raw: String?) -> String? {
         guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         let lowered = value.lowercased()
         return ["javascript:", "data:", "vbscript:"].contains { lowered.hasPrefix($0) } ? nil : value
+}
     }
 
     private static func escape(_ text: String) -> String {
