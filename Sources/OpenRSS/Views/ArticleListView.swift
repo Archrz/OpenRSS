@@ -31,22 +31,49 @@ struct ArticleListView: View {
                 Picker("Show", selection: $library.unreadOnly) {
                     Text("All").tag(false)
                     Text("Unread").tag(true)
+    private var header: some View {
+        @Bindable var library = library
+
+        return VStack(spacing: 0) {
+            HStack(spacing: Style.space4) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(library.title).font(.ui(13, .semibold)).lineLimit(1)
+                    Text(subtitle).font(.ui(11)).foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                .pickerStyle(.segmented)
-                .disabled(library.isSearching)
-            }
-            ToolbarItem {
+                Spacer()
                 if library.isRefreshing {
                     ProgressView().controlSize(.small)
+                        .frame(width: 28, height: 28)
                 } else {
-                    Button("Refresh All", systemImage: "arrow.clockwise") { Task { await library.refreshAll() } }
+                    BarButton(icon: "arrow.clockwise", help: "Refresh All") {
+                        Task { await library.refreshAll() }
+                    }
                 }
+                BarButton(icon: "checkmark.circle", help: "Mark All as Read") {
+                    library.markFeedRead(library.selectedFeed)
+                }
+                .disabled(library.isSearching || library.unreadCount == 0)
             }
-            ToolbarItem {
-                Button("Mark All as Read", systemImage: "checkmark.circle") { library.markAllRead() }
-                    .disabled(library.isSearching || library.unreadCount == 0)
+            .padding(.leading, 16 + leadingInset)
+            .padding(.trailing, 12)
+            .frame(height: Style.titlebar, alignment: .center)
+            SearchField()
+            Picker("Show", selection: $library.unreadOnly) {
+                Text("All").tag(false)
+                Text("Unread").tag(true)
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(library.isSearching)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
         }
+        .frame(maxWidth: .infinity)
+        .background(Style.pane)
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+
     }
 
     private var subtitle: String {
