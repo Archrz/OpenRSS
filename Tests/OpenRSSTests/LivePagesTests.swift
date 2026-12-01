@@ -1,4 +1,6 @@
+import AppKit
 import XCTest
+
 @testable import OpenRSS
 
 final class LivePagesTests: XCTestCase {
@@ -51,5 +53,29 @@ final class LivePagesTests: XCTestCase {
         } catch {
             return [feed, "ERROR", "", "", "", error.localizedDescription, title, link].joined(separator: "\t")
         }
+    }
+    @MainActor
+    func testBrowserFallback() async throws {
+        guard let list = ProcessInfo.processInfo.environment["BLOCKED_PAGES"]
+        else {
+            throw XCTSkip("Set BLOCKED_PAGES to a file of urls.")
+        }
+        _ = NSApplication.shared
+        var report: [String] = []
+        for link in try String(contentsOfFile: list, encoding: .utf8).split(
+            separator: "\n")
+        {
+            let started = Date()
+            let html = await ArticleExtractor.fetch(String(link))
+            let text = (html ?? "").replacingOccurrences(
+                of: "<[^>]*>", with: " ", options: .regularExpression)
+            report.append(
+                "\(link)\ttext=\(text.count)\t\(String(format: "%.1fs", Date().timeIntervalSince(started)))\t\(text.prefix(120))"
+            )
+        }
+        try report.joined(separator: "\n").write(
+            toFile: ProcessInfo.processInfo.environment["LIVE_REPORT"]
+                ?? "/tmp/blocked.tsv",
+            atomically: true, encoding: .utf8)
     }
 }
