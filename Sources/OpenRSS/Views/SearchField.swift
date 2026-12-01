@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 struct SearchField: View {
@@ -14,19 +13,31 @@ struct SearchField: View {
                 .textFieldStyle(.plain)
                 .focused($focused)
             if !library.query.isEmpty {
-                Button("Clear", systemImage: "xmark.circle.fill") { library.query = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                Button(
+                    "Save Search",
+                    systemImage: library.savedSearches.contains(library.query)
+                        ? "bookmark.fill" : "bookmark"
+                ) {
+                    library.saveCurrentSearch()
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                Button("Clear", systemImage: "xmark.circle.fill") {
+                    library.query = ""
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) {
+            _ in focused = true
         }
         .padding(8)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottom) { Divider() }
         .background {
             Button("Find") { focused = true }
                 .keyboardShortcut("f")
