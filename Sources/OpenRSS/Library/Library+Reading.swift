@@ -52,11 +52,29 @@ extension Library {
     }
 
     func readableContent(for article: Article, stored: String) async -> String {
-        if stored.count >= 1500 { return stored }
-        if let extracted = await ArticleExtractor.fetch(article.link, title: article.title), extracted.count > stored.count {
-            try? db.run("UPDATE articles SET content = ?, full = 1 WHERE id = ?", [extracted, article.id])
+        let current = ArticleExtractor.version
+        let (fullPage, version) =
+            (try? db.query(
+                "SELECT f.full_page, a.full FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE a.id = ?",
+                [article.id]
+            ) { ($0.int(0) == 1, Int($0.int(1))) }.first) ?? (false, 0)
+        let refresh = version < current && (fullPage || version > 0)
+        let textLength = stored.replacingOccurrences(
+            of: "<[^>]*>", with: "", options: .regularExpression
+        ).count
+        if textLength >= 1000 && !refresh { return stored }
+        if let extracted = await ArticleExtractor.fetch(
+            article.link, title: article.title),
+            refresh || extracted.count > stored.count
+                || (extracted.contains("<audio") && !stored.contains("<audio"))
+        {
+            try? db.run(
+                "UPDATE articles SET content = ?, full = ? WHERE id = ?",
+                [extracted, current, article.id])
             return extracted
         }
-        return stored + "<p class=\"meta\">The full article couldn’t be loaded here. Use Open in Browser to read the rest.</p>"
+        if version > 0 || textLength >= 400 { return stored }
+        return stored
+            + "<p class=\"meta\">The full article couldn’t be loaded here. Use Open in Browser to read the rest.</p>"
     }
 }

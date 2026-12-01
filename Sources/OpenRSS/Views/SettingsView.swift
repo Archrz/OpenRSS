@@ -1,3 +1,13 @@
+import SwiftUI
+
+enum SettingsCategory: String, CaseIterable {
+}
+
+struct SettingsView: View {
+    @AppStorage(Prefs.browserFallbackKey) var browserFallback = Prefs.Default
+        .browserFallback
+
+}
 import AppKit
 import SwiftUI
 
