@@ -165,6 +165,11 @@ extension ArticleExtractor {
         "subscribe", "author", "byline", "avatar", "headshot", "outbrain",
         "taboola", "cookie", "consent", "gdpr", "popup", "modal",
     ]
+    static let noiseFragments = [
+        "productcard", "product-card", "product-offer", "buy-button",
+        "affiliate", "shopping-module", "deal-widget", "ecom-root", "hawk-",
+        "collectionwidget", "collection-widget", "display-card", "display-item",
+    ]
     static let voidTags: Set<String> = ["br", "hr", "img"]
     static let blockTags: Set<String> = [
         "div", "ul", "ol", "li", "p", "section", "table", "tr", "td", "figure",
