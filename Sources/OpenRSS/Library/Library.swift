@@ -59,6 +59,8 @@ final class Library {
 
     var matchBadges: [Int64: String] {
         Dictionary(uniqueKeysWithValues: results.map { ($0.article.id, "\($0.matched)/\($0.total) matched") })
+    var folders: [String] {
+        Set(feeds.map(\.folder).filter { !$0.isEmpty }).sorted()
     }
 
     var title: String {
@@ -81,9 +83,17 @@ final class Library {
     }
 
     func reload() {
-        feeds = (try? db.query("SELECT id, url, title, site_url, etag, last_modified FROM feeds ORDER BY title") {
-            Feed(id: $0.int(0), url: $0.text(1), title: $0.text(2), siteURL: $0.text(3), etag: $0.text(4), lastModified: $0.text(5))
-        }) ?? []
+        feeds =
+            (try? db.query(
+                "SELECT id, url, CASE WHEN custom_title <> '' THEN custom_title ELSE title END AS shown, etag, last_modified, folder, notify, full_page FROM feeds ORDER BY shown"
+            ) {
+                Feed(
+                    id: $0.int(0), url: $0.text(1), title: $0.text(2),
+                    etag: $0.text(3),
+                    lastModified: $0.text(4), folder: $0.text(5),
+                    notify: $0.int(6) != 0,
+                    fullPage: $0.int(7) != 0)
+            }) ?? []
         loadArticles()
     }
 

@@ -2,13 +2,39 @@ import Foundation
 
 extension Library {
     func importOPML(_ data: Data) async -> Int {
-        let urls = OPMLReader.feedURLs(in: data)
-        for url in urls {
-            try? db.run("INSERT OR IGNORE INTO feeds(url, title) VALUES(?, ?)", [url.url, url.title])
+        await importOPMLDetailed(data).imported
+    }
+
+    func importOPMLDetailed(_ data: Data) async -> (imported: Int, skipped: Int)
+    {
+        let scan = OPMLReader.scan(data)
+        var known = Set(feeds.map { FeedURL.key($0.url) })
+        var imported = 0
+        var skipped = scan.invalid
+        for feed in scan.feeds {
+            let key = FeedURL.key(feed.url)
+            if known.contains(key) || imported >= Library.opmlFeedLimit {
+                skipped += 1
+                continue
+            }
+            known.insert(key)
+            if (try? db.run(
+                "INSERT OR IGNORE INTO feeds(url, title) VALUES(?, ?)",
+                [feed.url, feed.title])) == nil
+            {
+                skipped += 1
+                continue
+            }
+            imported += 1
+            if !feed.folder.isEmpty {
+                try? db.run(
+                    "UPDATE feeds SET folder = ? WHERE url = ?",
+                    [feed.folder, feed.url])
+            }
         }
         reload()
-        await refreshAll()
-        return urls.count
+        if imported > 0 { await refreshAll() }
+        return (imported, skipped)
     }
 
     func exportOPML() -> String {
@@ -18,11 +44,42 @@ extension Library {
 
 enum OPMLReader {
     final class Delegate: NSObject, XMLParserDelegate {
-        var found: [(url: String, title: String)] = []
+        var found: [(url: String, title: String, folder: String)] = []
+        var invalid = 0
+        private var folders: [String] = []
 
-        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
-            guard name == "outline", let url = attributes["xmlUrl"], !url.isEmpty else { return }
-            found.append((url, attributes["title"] ?? attributes["text"] ?? url))
+        func parser(
+            _ parser: XMLParser, didStartElement name: String,
+            namespaceURI: String?,
+            qualifiedName: String?, attributes: [String: String]
+        ) {
+            guard name == "outline" else { return }
+            let label = attributes["title"] ?? attributes["text"] ?? ""
+            if let url = attributes["xmlUrl"], !url.isEmpty {
+                guard FeedURL.isWeb(url) else {
+                    invalid += 1
+                    folders.append("")
+                    return
+                }
+                if found.count >= OPMLReader.parseLimit {
+                    parser.abortParsing()
+                }
+                found.append(
+                    (
+                        url, label.isEmpty ? url : label,
+                        folders.first { !$0.isEmpty } ?? ""
+                    ))
+                folders.append("")
+            } else {
+                folders.append(label)
+            }
+        }
+
+        func parser(
+            _ parser: XMLParser, didEndElement name: String,
+            namespaceURI: String?, qualifiedName: String?
+        ) {
+            if name == "outline" { _ = folders.popLast() }
         }
     }
 
@@ -35,23 +92,32 @@ enum OPMLReader {
     }
 
     static func document(for feeds: [Feed]) -> String {
-        func escape(_ text: String) -> String {
-            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+        func outline(_ feed: Feed, indent: String) -> String {
+            "\(indent)<outline type=\"rss\" text=\"\(feed.title.htmlEscaped)\" title=\"\(feed.title.htmlEscaped)\" xmlUrl=\"\(feed.url.htmlEscaped)\"/>"
         }
-        let outlines = feeds.map {
-            "      <outline type=\"rss\" text=\"\(escape($0.title))\" title=\"\(escape($0.title))\" xmlUrl=\"\(escape($0.url))\"/>"
-        }.joined(separator: "\n")
+        let loose = feeds.filter { $0.folder.isEmpty }.map {
+            outline($0, indent: "    ")
+        }
+        let grouped = Dictionary(
+            grouping: feeds.filter { !$0.folder.isEmpty }, by: \.folder)
+        let folders = grouped.keys.sorted().map { name in
+            let label = name.htmlEscaped
+            let inner = (grouped[name] ?? []).map {
+                outline($0, indent: "      ")
+            }
+            return
+                (["    <outline text=\"\(label)\" title=\"\(label)\">"] + inner
+                + ["    </outline>"])
+                .joined(separator: "\n")
+        }
         return """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <opml version="2.0">
-          <head><title>OpenRSS subscriptions</title></head>
-          <body>
-            <outline text="Feeds" title="Feeds">
-        \(outlines)
-            </outline>
-          </body>
-        </opml>
-        """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <opml version="2.0">
+              <head><title>OpenRSS subscriptions</title></head>
+              <body>
+            \((loose + folders).joined(separator: "\n"))
+              </body>
+            </opml>
+            """
     }
 }

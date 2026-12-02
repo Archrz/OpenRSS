@@ -6,6 +6,8 @@ struct SidebarView: View {
     @State private var addError: String?
     @State private var isAdding = false
     @State private var feedToRemove: Feed?
+    @State var feedToFile: Feed?
+    @State var newFolderName = ""
 
     var body: some View {
         List(selection: Binding(get: { library.selectedFeed }, set: { library.selectedFeed = $0 ?? 0 })) {
@@ -41,6 +43,21 @@ struct SidebarView: View {
             if let updated = library.lastRefreshed {
                 Text("Updated \(updated, format: .relative(presentation: .named))")
                     .font(.caption)
+    private func commitNewFolder() {
+        if let feed = feedToFile,
+            !newFolderName.trimmingCharacters(in: .whitespaces).isEmpty
+        {
+            library.setFolder(newFolderName, for: feed)
+        }
+        feedToFile = nil
+    }
+
+    private func isPresented<T>(_ item: Binding<T?>) -> Binding<Bool> {
+        Binding(
+            get: { item.wrappedValue != nil },
+            set: { if !$0 { item.wrappedValue = nil } })
+    }
+}
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
@@ -73,6 +90,22 @@ struct SidebarView: View {
 import SwiftUI
 
 extension SidebarView {
+    var sections: [(name: String, folder: String, feeds: [Feed])] {
+        let loose = library.feeds.filter { $0.folder.isEmpty }
+        let folders = library.folders.map { name in
+            (
+                name: name, folder: name,
+                feeds: library.feeds.filter { $0.folder == name }
+            )
+        }
+        let head = library.folders.isEmpty ? "Feeds" : "Other"
+        return (loose.isEmpty ? [] : [(head, "", loose)]) + folders
+    }
+
+}
+import SwiftUI
+
+extension SidebarView {
     @ViewBuilder
     var smartRows: some View {
         smartRow("All Articles", "tray.full", 0)
@@ -85,6 +118,9 @@ extension SidebarView {
     }
 
 }
+import SwiftUI
+
+enum FeedDrag {
 }
 
 struct FeedRow: View {
@@ -102,5 +138,12 @@ struct FeedRow: View {
             }
         }
         .badge(library.unread[feed.id] ?? 0)
+    }
+}
+
+extension SidebarView {
+    func promptNewFolder(for feed: Feed) {
+        newFolderName = ""
+        feedToFile = feed
     }
 }

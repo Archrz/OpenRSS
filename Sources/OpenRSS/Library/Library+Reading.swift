@@ -43,6 +43,11 @@ extension Library {
     func markFeedRead(_ id: Int64) {
         try? db.run("UPDATE articles SET read = 1 WHERE feed_id = ?", [id])
         loadArticles()
+    func setFolder(_ folder: String, for feed: Feed) {
+        try? db.run(
+            "UPDATE feeds SET folder = ? WHERE id = ?",
+            [folder.trimmingCharacters(in: .whitespaces), feed.id])
+        reload()
     }
 
     func clearArticles() {
