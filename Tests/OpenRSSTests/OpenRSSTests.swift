@@ -68,6 +68,25 @@ final class FeedParserTests: XCTestCase {
 }
 import XCTest
 
+@MainActor
+final class OPMLTests: XCTestCase {
+    func testOPMLKeepsFolders() {
+        let feeds = [
+            Feed(
+                id: 1, url: "https://a.test/feed", title: "A & B",
+                folder: "News"),
+            Feed(id: 2, url: "https://b.test/feed", title: "Loose"),
+        ]
+        let found = OPMLReader.scan(
+            Data(OPMLReader.document(for: feeds).utf8)
+        ).feeds
+        XCTAssertEqual(found.map(\.folder).sorted(), ["", "News"])
+        XCTAssertEqual(found.first { $0.folder == "News" }?.title, "A & B")
+    }
+
+}
+import XCTest
+
 final class DatabaseTests: XCTestCase {
     func testStarredColumnIsAddedToAnOldDatabase() throws {
         let path = NSTemporaryDirectory() + UUID().uuidString + ".db"
