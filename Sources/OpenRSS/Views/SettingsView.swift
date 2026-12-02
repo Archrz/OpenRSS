@@ -4,6 +4,9 @@ enum SettingsCategory: String, CaseIterable {
 }
 
 struct SettingsView: View {
+    @AppStorage(Prefs.mutedWordsKey) var mutedWords = Prefs.Default.mutedWords
+    @AppStorage(Prefs.markReadOnOpenKey) var markReadOnOpen = Prefs.Default
+        .markReadOnOpen
     @AppStorage(Prefs.browserFallbackKey) var browserFallback = Prefs.Default
         .browserFallback
 
