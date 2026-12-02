@@ -3,6 +3,12 @@ import SwiftUI
 @main
 struct OpenRSSApp: App {
     @State private var library = Library()
+    @AppStorage(Prefs.appearanceKey) private var appearance = Prefs.Default
+        .appearance
+
+    private var scheme: ColorScheme? {
+        [ColorScheme?.none, .light, .dark][safe: appearance] ?? nil
+    }
 
     init() {
         PageCleaner.prepare()

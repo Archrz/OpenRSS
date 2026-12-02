@@ -29,7 +29,9 @@ final class Library {
 
     var selectedArticle: Int64? {
         didSet {
-            if let id = selectedArticle { setRead(id, true) }
+            if let id = selectedArticle, Prefs.markReadOnOpen {
+                setRead(id, true)
+            }
         }
     }
 
@@ -47,8 +49,15 @@ final class Library {
     var isSearching: Bool { !keywords(in: query).isEmpty }
 
     var visibleArticles: [Article] {
-        if isSearching { return results.map(\.article) }
-        return unreadOnly ? articles.filter { !$0.read || $0.id == selectedArticle } : articles
+        let muted = Prefs.mutedWords
+        let shown = (isSearching ? results.map(\.article) : articles).filter {
+            article in
+            let text = "\(article.title) \(article.summary)".lowercased()
+            return !muted.contains { text.contains($0) }
+        }
+        if isSearching { return shown }
+        return unreadOnly
+            ? shown.filter { !$0.read || $0.id == selectedArticle } : shown
     }
 
     var totalUnread: Int { unread.values.reduce(0, +) }
