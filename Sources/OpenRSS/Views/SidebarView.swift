@@ -70,6 +70,21 @@ struct SidebarView: View {
             isAdding = false
         }
     }
+import SwiftUI
+
+extension SidebarView {
+    @ViewBuilder
+    var smartRows: some View {
+        smartRow("All Articles", "tray.full", 0)
+        smartRow("Today", "sun.max", Library.todayID)
+        smartRow(
+            "Unread", "circle.dotted", Library.unreadID,
+            count: library.totalUnread)
+        smartRow("Digest", "text.justify.left", Library.digestID)
+        smartRow("Starred", "star", Library.starredID)
+    }
+
+}
 }
 
 struct FeedRow: View {

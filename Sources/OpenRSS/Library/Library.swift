@@ -33,9 +33,14 @@ final class Library {
         }
     }
 
-    init() {
-        db = try! Database(path: Library.databaseURL().path)
-        articleCap = Int((try? db.query("SELECT article_cap FROM settings WHERE id = 1") { $0.int(0) }.first) ?? 0)
+    static let starredID: Int64 = -1
+    static let todayID: Int64 = -2
+    static let unreadID: Int64 = -3
+    private static let smartTitles = [
+        starredID: "Starred", todayID: "Today", unreadID: "Unread",
+        digestID: "Digest",
+    ]
+
         reload()
     }
 
@@ -58,6 +63,8 @@ final class Library {
 
     var title: String {
         if isSearching { return "Search" }
+        if let smart = Library.smartTitles[selectedFeed] { return smart }
+        if let folder = folderName(for: selectedFeed) { return folder }
         return feeds.first { $0.id == selectedFeed }?.title ?? "All Articles"
     }
 
@@ -78,6 +85,24 @@ final class Library {
             Feed(id: $0.int(0), url: $0.text(1), title: $0.text(2), siteURL: $0.text(3), etag: $0.text(4), lastModified: $0.text(5))
         }) ?? []
         loadArticles()
+    }
+
+    func scope(for id: Int64) -> (sql: String, args: [Any?]) {
+        let cutoff = Date().addingTimeInterval(-86400).sqlText
+        switch id {
+        case 1...: return ("a.feed_id = ?", [id])
+        case Library.starredID: return ("a.starred = 1", [])
+        case Library.unreadID: return ("a.read = 0", [])
+        case Library.digestID:
+            return ("a.read = 0 AND a.pub_date >= ?", [cutoff])
+        case ...Library.folderBase:
+            return (
+                "a.feed_id IN (SELECT id FROM feeds WHERE folder = ?)",
+                [folderName(for: id) ?? "\u{0}"]
+            )
+        case Library.todayID: return ("a.pub_date >= ?", [cutoff])
+        default: return ("1", [])
+        }
     }
 
     func loadArticles() {
