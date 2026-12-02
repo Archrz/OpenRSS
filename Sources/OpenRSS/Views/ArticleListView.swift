@@ -74,6 +74,37 @@ struct ArticleListView: View {
         .overlay(alignment: .bottom) { Hairline() }
     }
 
+    private func handle(_ key: String) -> KeyPress.Result {
+        _ = sortOrder
+        let list = library.displayOrder
+        let selected = library.selectedArticle
+        let index = list.firstIndex { $0.id == selected }
+        switch key {
+        case "j":
+            library.selectedArticle =
+                list[safe: (index ?? -1) + 1]?.id ?? selected
+        case "k":
+            library.selectedArticle =
+                index.flatMap { list[safe: $0 - 1]?.id } ?? selected
+        case " ":
+            if let next = nextUnread(in: list, after: selected) {
+                library.selectedArticle = next.id
+            }
+        case "u": library.unreadOnly.toggle()
+        case "r": Task { await library.refreshAll() }
+        case "/":
+            NotificationCenter.default.post(name: .focusSearch, object: nil)
+        case "m", "s", "o":
+            guard let index else { return .ignored }
+            let article = list[index]
+            switch key {
+            case "m": library.setRead(article.id, !article.read)
+            case "s": library.setStarred(article.id, !article.starred)
+            default: article.openInBrowser()
+            }
+        default: return .ignored
+        }
+        return .handled
     }
 
     private var subtitle: String {
