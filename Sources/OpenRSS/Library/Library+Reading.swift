@@ -24,6 +24,14 @@ extension Library {
         } else {
             try? db.run("UPDATE articles SET read = 1")
         }
+    func setStarred(_ id: Int64, _ starred: Bool) {
+        try? db.run(
+            "UPDATE articles SET starred = ? WHERE id = ?",
+            [starred ? 1 : 0, id])
+        update(id) { $0.starred = starred }
+        if selectedFeed == Library.starredID { loadArticles() }
+    }
+
     func markFeedRead(_ id: Int64) {
         let filter = scope(for: id)
         try? db.run(

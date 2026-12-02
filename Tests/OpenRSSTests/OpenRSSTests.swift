@@ -66,20 +66,59 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(ranked.map(\.article.id), [2, 1])
         XCTAssertEqual(ranked[0].matched, 2)
 }
+import XCTest
+
+final class DatabaseTests: XCTestCase {
+    func testStarredColumnIsAddedToAnOldDatabase() throws {
+        let path = NSTemporaryDirectory() + UUID().uuidString + ".db"
+        let old = try Database(path: path)
+        try old.execute("ALTER TABLE articles DROP COLUMN starred")
+        let upgraded = try Database(path: path)
+        try upgraded.run(
+            "INSERT INTO feeds(url, title) VALUES(?, ?)",
+            ["https://b.test/feed", "B"])
+        try upgraded.run(
+            "INSERT INTO articles(feed_id, link, title, fetched_at, starred) VALUES(?, ?, ?, ?, 1)",
+            [
+                try XCTUnwrap(
+                    upgraded.query("SELECT last_insert_rowid()") { $0.int(0) }
+                        .first), "https://b.test/1", "Starred",
+                Date().sqlText,
+            ])
+        let starred = try upgraded.query(
+            "SELECT count(*) FROM articles WHERE starred = 1"
+        ) { $0.int(0) }
+        XCTAssertEqual(starred, [1])
     }
 
     func testDatabaseRoundTripAndSearchIndex() throws {
         let path = NSTemporaryDirectory() + UUID().uuidString + ".db"
         let db = try Database(path: path)
-        try db.run("INSERT INTO feeds(url, title) VALUES(?, ?)", ["https://a.test/feed", "Site"])
+        try db.run(
+            "INSERT INTO feeds(url, title) VALUES(?, ?)",
+            ["https://a.test/feed", "Site"])
         try db.run(
             "INSERT INTO articles(feed_id, link, title, summary, content, fetched_at) VALUES(?, ?, ?, ?, ?, ?)",
-            [db.lastInsertID, "https://a.test/1", "Zero day found", "", "details about android", Date().sqlText]
+            [
+                try XCTUnwrap(
+                    db.query("SELECT last_insert_rowid()") { $0.int(0) }.first),
+                "https://a.test/1", "Zero day found", "",
+                "details about android",
+                Date().sqlText,
+            ]
         )
-        let hits = try db.query("SELECT rowid FROM articles_fts WHERE articles_fts MATCH ?", ["\"zero day\""]) { $0.int(0) }
+        let hits = try db.query(
+            "SELECT rowid FROM articles_fts WHERE articles_fts MATCH ?",
+            ["\"zero day\""]
+        ) { $0.int(0) }
         XCTAssertEqual(hits.count, 1)
         try db.run("DELETE FROM feeds")
-        XCTAssertEqual(try db.query("SELECT count(*) FROM articles") { $0.int(0) }, [0])
+        XCTAssertEqual(
+            try db.query("SELECT count(*) FROM articles") { $0.int(0) }, [0])
+    }
+}
+
+final class DatabaseSafetyTests: XCTestCase {
     }
 
     func testDiscoverFeedFromWebsite() {
@@ -87,6 +126,7 @@ final class FeedParserTests: XCTestCase {
         let url = FeedClient.discoverFeed(in: Data(html.utf8), base: URL(string: "https://x.test/blog")!)
         XCTAssertEqual(url?.absoluteString, "https://x.test/feed.xml")
         XCTAssertNil(FeedClient.discoverFeed(in: Data("<html></html>".utf8), base: URL(string: "https://x.test")!))
+}
     }
 
     @MainActor

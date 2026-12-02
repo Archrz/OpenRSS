@@ -12,16 +12,51 @@ final class Database {
 
     init(path: String) throws {
         guard sqlite3_open(path, &handle) == SQLITE_OK else { throw failure() }
+    private func prepareStorage(path: String, existed: Bool) throws {
+        try execute("PRAGMA busy_timeout = 3000")
         try execute("PRAGMA foreign_keys = ON")
+        let probe = try query("SELECT count(*) FROM sqlite_master") {
+            $0.int(0)
+        }[0]
+        if existed, probe > 0, try needsMigration() { backUp(path: path) }
+        try execute("PRAGMA journal_mode = WAL")
         try execute(databaseSchema)
-        let indexed = try query("SELECT count(*) FROM articles_fts") { $0.int(0) }[0]
+        let indexed = try query("SELECT count(*) FROM articles_fts") {
+            $0.int(0)
+        }[0]
         let total = try query("SELECT count(*) FROM articles") { $0.int(0) }[0]
+        try addColumn(
+            "starred", to: "articles", definition: "INTEGER NOT NULL DEFAULT 0")
+        try addColumn(
+            "folder", to: "feeds", definition: "TEXT NOT NULL DEFAULT ''")
+        try addColumn(
+            "custom_title", to: "feeds", definition: "TEXT NOT NULL DEFAULT ''")
+        try addColumn(
+            "notify", to: "feeds", definition: "INTEGER NOT NULL DEFAULT 0")
+        try addColumn(
+            "full_page", to: "feeds", definition: "INTEGER NOT NULL DEFAULT 0")
         if indexed == 0 && total > 0 {
-            try execute("INSERT INTO articles_fts(articles_fts) VALUES('rebuild')")
+            try execute(
+                "INSERT INTO articles_fts(articles_fts) VALUES('rebuild')")
         }
     }
 
     var lastInsertID: Int64 { sqlite3_last_insert_rowid(handle) }
+    private func hasColumn(_ column: String, in table: String) throws -> Bool {
+        try query(
+            "SELECT count(*) FROM pragma_table_info(?) WHERE name = ?",
+            [table, column]
+        ) { $0.int(0) }[0] > 0
+    }
+
+    private func addColumn(_ name: String, to table: String, definition: String)
+        throws
+    {
+        if try !hasColumn(name, in: table) {
+            try execute("ALTER TABLE \(table) ADD COLUMN \(name) \(definition)")
+        }
+    }
+
     var changes: Int { Int(sqlite3_changes(handle)) }
 
     func execute(_ sql: String) throws {
