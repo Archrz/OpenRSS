@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(Library.self) private var library
+    @AppStorage(Prefs.refreshMinutes) private var refreshMinutes = Prefs.Default
+        .refreshMinutes
 
     var body: some View {
         NavigationSplitView {
