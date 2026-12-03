@@ -52,7 +52,7 @@ extension Library {
 
     func clearArticles() {
         selectedArticle = nil
-        try? db.run("DELETE FROM articles")
+        try? db.run("DELETE FROM articles WHERE starred = 0")
         results = []
         loadArticles()
     }
