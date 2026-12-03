@@ -4,8 +4,9 @@ import WebKit
 
 struct ArticleWebView: NSViewRepresentable {
     let article: Article
-    let authorLine: String
     let html: String
+    @AppStorage(Prefs.readerTextSize) private var textSize = Prefs.Default
+        .textSize
     @Environment(\.colorScheme) private var scheme
 
     private var dark: Bool { scheme == .dark }
