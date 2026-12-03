@@ -146,6 +146,16 @@ final class DatabaseSafetyTests: XCTestCase {
         XCTAssertEqual(url?.absoluteString, "https://x.test/feed.xml")
         XCTAssertNil(FeedClient.discoverFeed(in: Data("<html></html>".utf8), base: URL(string: "https://x.test")!))
 }
+import XCTest
+
+final class SearchTests: XCTestCase {
+    func testFuzzyCommandMatching() {
+        XCTAssertTrue(fuzzyMatches("mar rd", "Mark everything here as read"))
+        XCTAssertTrue(fuzzyMatches("DARK", "Theme: dark"))
+        XCTAssertFalse(fuzzyMatches("zzz", "Theme: dark"))
+        XCTAssertTrue(fuzzyMatches("", "anything"))
+    }
+}
     }
 
     @MainActor
