@@ -4,6 +4,8 @@ enum SettingsCategory: String, CaseIterable {
 }
 
 struct SettingsView: View {
+    @Environment(Library.self) var library
+    @Environment(SettingsFile.self) var settingsFile
     @State var confirmingClear = false
     @State var message = ""
     @State var query = ""

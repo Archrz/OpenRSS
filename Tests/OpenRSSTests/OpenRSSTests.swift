@@ -156,6 +156,44 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(fuzzyMatches("", "anything"))
     }
 }
+import XCTest
+
+@testable import OpenRSS
+
+final class SettingsFileTests: XCTestCase {
+    @MainActor
+    func testSettingsFileRoundTrip() throws {
+        let url = URL(
+            fileURLWithPath: NSTemporaryDirectory() + UUID().uuidString
+                + ".json")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let file = SettingsFile(url: url, defaults: defaults)
+        var cap = 0
+        file.keepPerFeed = (get: { cap }, set: { cap = $0 })
+
+        try Data(
+            #"{"theme": "dark", "text_size": 99, "muted_words": ["deal", "giveaway"], "keep_per_feed": 250, "sort_order": "oldest", "reader_font": "comic"}"#
+                .utf8
+        ).write(to: url)
+        file.load()
+        XCTAssertEqual(defaults.integer(forKey: Prefs.appearanceKey), 2)
+        XCTAssertEqual(defaults.integer(forKey: Prefs.readerTextSize), 26)
+        XCTAssertEqual(
+            defaults.string(forKey: Prefs.mutedWordsKey), "deal, giveaway")
+        XCTAssertEqual(cap, 250)
+        XCTAssertEqual(defaults.string(forKey: Prefs.sortOrderKey), "oldest")
+        XCTAssertNil(defaults.string(forKey: Prefs.readerFontKey))
+        XCTAssertTrue(file.serialized().contains(#""reader_font" : "sans""#))
+
+        defaults.set(1, forKey: Prefs.appearanceKey)
+        file.sync()
+        XCTAssertTrue(
+            try String(contentsOf: url, encoding: .utf8).contains(
+                #""theme" : "light""#))
+
+        try Data("{ nope".utf8).write(to: url)
+        file.load()
+        XCTAssertNotNil(file.error)
     }
 
     @MainActor
@@ -209,6 +247,7 @@ final class SearchTests: XCTestCase {
         XCTAssertFalse(result.contains("Advertisement"))
         XCTAssertFalse(result.contains("Subscribe"), result)
         XCTAssertFalse(result.contains("<script"))
+}
     }
 
     func testExtractorGivesUpOnThinPages() {

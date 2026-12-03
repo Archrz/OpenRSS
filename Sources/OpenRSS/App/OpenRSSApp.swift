@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct OpenRSSApp: App {
     @State private var library = Library()
+    @State private var settingsFile = SettingsFile()
     @AppStorage(Prefs.appearanceKey) private var appearance = Prefs.Default
         .appearance
 
@@ -11,6 +12,7 @@ struct OpenRSSApp: App {
     }
 
     init() {
+        Prefs.registerDefaults()
         PageCleaner.prepare()
     }
 
@@ -18,7 +20,9 @@ struct OpenRSSApp: App {
         Window("OpenRSS", id: "main") {
             ContentView()
                 .environment(library)
+                .environment(settingsFile)
                 .frame(minWidth: 960, minHeight: 560)
+                .preferredColorScheme(scheme)
         }
         .commands {
             CommandGroup(after: .newItem) {
@@ -28,7 +32,8 @@ struct OpenRSSApp: App {
         }
 
         Settings {
-            SettingsView().environment(library)
+            SettingsView().environment(library).environment(settingsFile)
+                .preferredColorScheme(scheme)
         }
     }
 }

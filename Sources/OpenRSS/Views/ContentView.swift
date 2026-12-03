@@ -4,6 +4,7 @@ struct ContentView: View {
     @Environment(Library.self) private var library
     @AppStorage(Prefs.refreshMinutes) private var refreshMinutes = Prefs.Default
         .refreshMinutes
+    @Environment(SettingsFile.self) private var settingsFile
 
     var body: some View {
         NavigationSplitView {
