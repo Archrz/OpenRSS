@@ -33,3 +33,12 @@ func rank(_ candidates: [(article: Article, text: String)], keywords: [String]) 
         .sorted { ($0.1.matched, $1.0) > ($1.1.matched, $0.0) }
         .map(\.1)
 }
+
+func fuzzyMatches(_ query: String, _ title: String) -> Bool {
+    var rest = title.lowercased()[...]
+    for character in query.lowercased() where !character.isWhitespace {
+        guard let found = rest.firstIndex(of: character) else { return false }
+        rest = rest[rest.index(after: found)...]
+    }
+    return true
+}

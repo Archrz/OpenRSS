@@ -6,6 +6,7 @@ enum SettingsCategory: String, CaseIterable {
 struct SettingsView: View {
     @State var confirmingClear = false
     @State var message = ""
+    @State var query = ""
     @AppStorage(Prefs.appearanceKey) var appearance = Prefs.Default.appearance
     @AppStorage(Prefs.compactListKey) var compact = Prefs.Default.compactList
     @AppStorage(Prefs.showSummariesKey) var showSummaries = Prefs.Default
@@ -45,6 +46,20 @@ struct SettingsView: View {
             )
         }
     }
+}
+import SwiftUI
+
+extension SettingsView {
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search settings…", text: $query).textFieldStyle(.plain)
+        }
+        .padding(8)
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
+        .padding(.bottom, 8)
+    }
+
 }
 import SwiftUI
 
