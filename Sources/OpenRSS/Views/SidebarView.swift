@@ -8,6 +8,7 @@ struct SidebarView: View {
     @State private var feedToRemove: Feed?
     @State var feedToFile: Feed?
     @State var newFolderName = ""
+    @State var collapsed: Set<String> = []
 
     var body: some View {
         List(selection: Binding(get: { library.selectedFeed }, set: { library.selectedFeed = $0 ?? 0 })) {

@@ -6,6 +6,14 @@ enum SettingsCategory: String, CaseIterable {
     case reading = "Reading"
     case library = "Library"
 
+    var subsections: [String] {
+        switch self {
+        case .general: ["Behavior"]
+        case .appearance: ["Theme", "Article List", "Reader"]
+        case .reading: ["Filtering"]
+        case .library: ["Storage", "Feeds"]
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -15,6 +23,8 @@ struct SettingsView: View {
     @State var message = ""
     @State var query = ""
     @State var category = SettingsCategory.general
+    @State var expanded: Set<SettingsCategory> = [.general]
+    @State var target = ""
     @AppStorage(Prefs.appearanceKey) var appearance = Prefs.Default.appearance
     @AppStorage(Prefs.compactListKey) var compact = Prefs.Default.compactList
     @AppStorage(Prefs.showSummariesKey) var showSummaries = Prefs.Default
@@ -85,6 +95,8 @@ extension SettingsView {
         .padding(.bottom, 8)
     }
 
+    private func subsectionRow(_ item: SettingsCategory, _ name: String)
+        -> some View
     {
         Button {
             open(item, name)
@@ -102,6 +114,41 @@ extension SettingsView {
         .buttonStyle(.plain)
     }
 
+    private func categoryRow(_ item: SettingsCategory) -> some View {
+        let isExpanded = expanded.contains(item)
+        return Button {
+            open(item, "")
+            if isExpanded {
+                expanded.remove(item)
+            } else {
+                expanded.insert(item)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.right")
+                    .font(.ui(11))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                Text(item.rawValue)
+                Spacer()
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                query.isEmpty && category == item && target.isEmpty
+                    ? Color.accentColor.opacity(0.18) : .clear,
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func open(_ item: SettingsCategory, _ name: String) {
+        query = ""
+        category = item
+        target = name
+    }
 }
 import SwiftUI
 
