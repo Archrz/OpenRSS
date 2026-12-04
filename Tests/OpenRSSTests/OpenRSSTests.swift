@@ -1,8 +1,65 @@
 import WebKit
 import XCTest
+
 @testable import OpenRSS
 
-final class OpenRSSTests: XCTestCase {
+final class ExtractorTests: XCTestCase {
+    func testExtractorKeepsArticleAndDropsPageJunk() throws {
+        let paragraph = String(
+            repeating:
+                "A real sentence about the story that goes on for a while. ",
+            count: 8)
+        let html = """
+            <html><head><script>window.cookieBanner()</script></head><body>
+            <nav><a href="/">Home</a> Subscribe to our nav menu</nav>
+            <div id="cmp-overlay" class="cookie-consent">Consent to Cookies and Data Processing <button>Accept all</button></div>
+            <div class="page"><div class="entry">
+              <h1>The Real Title</h1>
+              <p>\(paragraph)</p>
+              <div class="author-box"><p>By Dipan Saha, a writer at the site. Sign in to your MakeUseOf account</p></div>
+              <p>Keep up with SlashGear: follow us everywhere.</p>
+              <p>Published Dec 18, 2026, 3:00 PM EST</p>
+              <div class="with-excerpt"><p>Parth is a technology writer at the site, where he has published over 800 articles.</p></div>
+              <div class="UnifiedProductCard-abc"><h3>Pixel 11 Pro XL</h3><a class="BaseButton product-offer__buy-button"><span><p>Shop at</p><p>Verizon</p></span></a></div>
+              <div class="ecom-root" data-widget-type="deal"><div class="hawk-deal-widget-main"><div class="hawk-deal-widget-image-container"><a href="/x"><img src="https://img.test/norton.png" alt="Norton"></a></div></div></div>
+              <div class="widget"><ul><li><a href="/job1">Senior engineer wanted at Acme</a></li><li><a href="/job2">Another job listing here</a></li></ul></div>
+              <div class="ad-slot">Advertisement: buy things</div>
+              <p>\(paragraph)</p>
+              <img data-src="https://img.test/photo.jpg" alt="Photo">
+              <img src="https://track.test/p.gif" width="1" height="1">
+              <p>\(paragraph) <a href="javascript:alert(1)">bad</a> <a href="https://ok.test/x">good</a></p>
+              <p>You must be a subscriber to continue reading this article.</p>
+              <p>\(paragraph) TEXT-AFTER-PAYWALL</p>
+            </div></div>
+            <aside><p>\(paragraph)</p></aside>
+            </body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Real Title"))
+        XCTAssertTrue(result.contains("A real sentence about the story"))
+        XCTAssertFalse(result.contains("The Real Title"))
+        XCTAssertFalse(result.contains("Sign in to your"))
+        XCTAssertFalse(result.contains("Keep up with"))
+        XCTAssertFalse(result.contains("Senior engineer"))
+        XCTAssertFalse(result.contains("Shop at"))
+        XCTAssertFalse(result.contains("norton.png"))
+        XCTAssertFalse(result.contains("Pixel 11 Pro XL"))
+        XCTAssertFalse(result.contains("Published Dec"))
+        XCTAssertFalse(result.contains("technology writer"))
+        XCTAssertFalse(result.contains("TEXT-AFTER-PAYWALL"))
+        XCTAssertFalse(result.contains("subscriber to continue"))
+        XCTAssertTrue(result.contains(#"src="https://img.test/photo.jpg""#))
+        XCTAssertTrue(result.contains(#"href="https://ok.test/x""#))
+        XCTAssertFalse(result.contains("javascript:"))
+        XCTAssertFalse(result.contains("track.test"))
+        XCTAssertFalse(result.contains("Consent"))
+        XCTAssertFalse(result.contains("Advertisement"))
+        XCTAssertFalse(result.contains("Subscribe"), result)
+        XCTAssertFalse(result.contains("<script"))
+    }
+
+}
 import XCTest
 
 final class FeedParserTests: XCTestCase {
