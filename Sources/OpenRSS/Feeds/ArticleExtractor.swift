@@ -217,6 +217,12 @@ extension ArticleExtractor {
         "affiliate", "shopping-module", "deal-widget", "ecom-root", "hawk-",
         "collectionwidget", "collection-widget", "display-card", "display-item",
     ]
+    static let allowedTags: Set<String> = [
+        "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote",
+        "pre", "code", "em", "strong", "b", "i", "a", "img", "figure",
+        "figcaption", "br", "hr", "table", "thead", "tbody", "tr", "th", "td",
+        "sup", "sub", "audio",
+    ]
     static let voidTags: Set<String> = ["br", "hr", "img"]
     static let blockTags: Set<String> = [
         "div", "ul", "ol", "li", "p", "section", "table", "tr", "td", "figure",
