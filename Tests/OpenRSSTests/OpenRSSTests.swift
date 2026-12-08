@@ -205,6 +205,45 @@ final class DatabaseSafetyTests: XCTestCase {
 }
 import XCTest
 
+@testable import OpenRSS
+
+final class ReaderFeatureTests: XCTestCase {
+    func testMarkdownConversion() {
+        let html =
+            "<h2>Title</h2><p>Hi <a href=\"https://x.test/a\">there</a> &amp; <strong>bold</strong></p><ul><li>one</li><li>two</li></ul><script>x()</script>"
+        XCTAssertEqual(
+            htmlToMarkdown(html),
+            "## Title\n\nHi [there](https://x.test/a) & **bold**\n\n- one\n- two"
+        )
+    }
+
+    func testAboveBelow() {
+        XCTAssertEqual(idsAbove([1, 2, 3, 4], of: 3), [1, 2])
+        XCTAssertEqual(idsBelow([1, 2, 3, 4], of: 3), [4])
+        XCTAssertEqual(idsBelow([1, 2], of: 9), [])
+    }
+
+    func testTimeLabel() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let locale = Locale(identifier: "en_US")
+        let now = Date(timeIntervalSince1970: 1_766_059_200)
+        XCTAssertEqual(
+            timeLabel(
+                now.addingTimeInterval(-7300), now: now, calendar: calendar,
+                locale: locale), "2h")
+        XCTAssertEqual(
+            timeLabel(
+                now.addingTimeInterval(-300), now: now, calendar: calendar,
+                locale: locale), "5m")
+        XCTAssertEqual(
+            timeLabel(
+                now.addingTimeInterval(-86400 * 3), now: now,
+                calendar: calendar, locale: locale), "Dec 15")
+    }
+}
+import XCTest
+
 final class SearchTests: XCTestCase {
     func testFuzzyCommandMatching() {
         XCTAssertTrue(fuzzyMatches("mar rd", "Mark everything here as read"))

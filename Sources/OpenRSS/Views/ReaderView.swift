@@ -4,6 +4,7 @@ import SwiftUI
 struct ReaderView: View {
     @Environment(Library.self) private var library
     @State private var loaded: (id: Int64, html: String)?
+    @State private var showOriginal = false
 
     var body: some View {
         if let id = library.selectedArticle, let full = library.fullArticle(id) {
