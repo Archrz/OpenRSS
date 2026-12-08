@@ -350,4 +350,20 @@ final class SettingsFileTests: XCTestCase {
         XCTAssertNil(ArticleExtractor.extract(from: Data("<html><body><p>Too short.</p></body></html>".utf8)))
     }
 }
+import XCTest
 
+@testable import OpenRSS
+
+final class SidebarStyleTests: XCTestCase {
+    func testClipboardURL() {
+        XCTAssertEqual(
+            Style.clipboardURL(" https://example.com/feed \n"),
+            "https://example.com/feed")
+        XCTAssertEqual(Style.clipboardURL("HTTP://a.org"), "HTTP://a.org")
+        XCTAssertNil(Style.clipboardURL("hello world"))
+        XCTAssertNil(Style.clipboardURL("https://a.org https://b.org"))
+        XCTAssertNil(Style.clipboardURL("ftp://a.org"))
+        XCTAssertNil(Style.clipboardURL("example.com"))
+        XCTAssertNil(Style.clipboardURL(nil))
+    }
+}

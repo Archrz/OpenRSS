@@ -5,6 +5,7 @@ struct ContentView: View {
     @AppStorage(Prefs.refreshMinutes) private var refreshMinutes = Prefs.Default
         .refreshMinutes
     @Environment(SettingsFile.self) private var settingsFile
+    @State private var showSidebar = true
 
     var body: some View {
         NavigationSplitView {

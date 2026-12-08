@@ -1,49 +1,76 @@
 import SwiftUI
 
 struct SidebarView: View {
-    @Environment(Library.self) private var library
-    @State private var newFeedURL = ""
-    @State private var addError: String?
-    @State private var isAdding = false
-    @State private var feedToRemove: Feed?
+    @Environment(Library.self) var library
+    @State var newFeedURL = ""
+    @State var addError: String?
+    @State var isAdding = false
+    @State var feedToRemove: Feed?
     @State var feedToFile: Feed?
     @State var newFolderName = ""
     @State var collapsed: Set<String> = []
+    @FocusState var addFocused: Bool
 
     var body: some View {
-        List(selection: Binding(get: { library.selectedFeed }, set: { library.selectedFeed = $0 ?? 0 })) {
-            Label("All Articles", systemImage: "tray.full")
-                .badge(library.unread.values.reduce(0, +))
-                .tag(Int64(0))
-
-            Section("Feeds") {
-                ForEach(library.feeds) { feed in
-                    FeedRow(feed: feed)
-                        .tag(feed.id)
-                        .contextMenu {
-                            Button("Refresh") { Task { await library.refresh(feed) } }
-                            Button("Mark All as Read") { library.markFeedRead(feed.id) }
-                            Divider()
-                            Button("Remove…", role: .destructive) { feedToRemove = feed }
-                        }
-                }
-            }
+        VStack(spacing: 0) {
+            Color.clear.frame(height: Style.titlebar)
+            addFeedField
+            list
+            SidebarStatusBar()
         }
-        .safeAreaInset(edge: .bottom) { addFeedBar }
+        .background(Style.pane)
+        .onDrop(
+            of: [.fileURL, .url, .plainText], isTargeted: nil,
+            perform: handleDrop
+        )
+        .alert("Rename Feed", isPresented: isPresented($feedToRename)) {
+            TextField("Name", text: $renameText)
+            Button("Rename", action: commitRename)
+            Button("Cancel", role: .cancel) { feedToRename = nil }
+        }
+        .alert("New Folder", isPresented: isPresented($feedToFile)) {
+            TextField("Name", text: $newFolderName)
+            Button("Create", action: commitNewFolder)
+            Button("Cancel", role: .cancel) { feedToFile = nil }
+        }
         .confirmationDialog(
             "Remove \(feedToRemove?.title ?? "feed")?",
-            isPresented: Binding(get: { feedToRemove != nil }, set: { if !$0 { feedToRemove = nil } }),
+            isPresented: isPresented($feedToRemove),
             presenting: feedToRemove
         ) { feed in
-            Button("Remove Feed and Its Articles", role: .destructive) { library.removeFeed(feed.id) }
+            Button("Remove Feed and Its Articles", role: .destructive) {
+                library.removeFeed(feed.id)
+            }
         }
     }
 
-    private var addFeedBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let updated = library.lastRefreshed {
-                Text("Updated \(updated, format: .relative(presentation: .named))")
-                    .font(.caption)
+    private var list: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                smartRows
+                savedSearchRows
+                ForEach(sections, id: \.name) { section in
+                    sectionHeader(section.name, folder: section.folder)
+                        .padding(.top, Style.space16)
+                    if !collapsed.contains(section.name) {
+                        ForEach(section.feeds) { feed in
+                            FeedRow(feed: feed)
+                                .draggable(FeedDrag.prefix + String(feed.id))
+                                .contextMenu { menu(for: feed) }
+                        }
+                    }
+                }
+                newFolderDropZone.padding(.top, Style.space16)
+            }
+            .padding(.horizontal, Style.space8)
+            .padding(.bottom, Style.space8)
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.downArrow) { step(1) }
+        .onKeyPress(.upArrow) { step(-1) }
+    }
+
     private func commitNewFolder() {
         if let feed = feedToFile,
             !newFolderName.trimmingCharacters(in: .whitespaces).isEmpty
@@ -59,22 +86,35 @@ struct SidebarView: View {
             set: { if !$0 { item.wrappedValue = nil } })
     }
 }
+import SwiftUI
+
+extension SidebarView {
+    var addFeedField: some View {
+        VStack(alignment: .leading, spacing: Style.space4) {
+            HStack(spacing: Style.space8) {
+                Image(systemName: "plus").font(.ui(11))
                     .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                TextField("Add a feed or website", text: $newFeedURL)
-                    .textFieldStyle(.roundedBorder)
+                TextField("Add feed or site…", text: $newFeedURL)
+                    .textFieldStyle(.plain)
+                    .font(.ui(12))
+                    .focused($addFocused)
                     .onSubmit(addFeed)
                     .disabled(isAdding)
                 if isAdding {
                     ProgressView().controlSize(.small)
                 }
             }
+            .padding(.horizontal, Style.space8)
+            .frame(height: Style.barHeight)
+            .background(
+                RoundedRectangle(cornerRadius: Style.radius)
+                    .fill(Color.primary.opacity(Style.washSoft)))
             if let addError {
-                Text(addError).font(.caption).foregroundStyle(.red)
+                Text(addError).font(.ui(11)).foregroundStyle(.red)
+                    .padding(.horizontal, Style.space8)
             }
         }
-        .padding(16)
+        .padding(Style.space8)
     }
 
     private func addFeed() {
@@ -88,6 +128,7 @@ struct SidebarView: View {
             isAdding = false
         }
     }
+}
 import SwiftUI
 
 extension SidebarView {
@@ -118,6 +159,21 @@ extension SidebarView {
         smartRow("Starred", "star", Library.starredID)
     }
 
+    func iconRow(
+        _ title: String, _ icon: String, selected: Bool,
+        action: @escaping () -> Void, count: Int? = nil
+    ) -> some View {
+        SidebarRow(selected: selected, action: action) {
+            HStack(spacing: Style.space8) {
+                Image(systemName: icon).font(.ui(11))
+                    .foregroundStyle(.secondary).frame(width: Style.space16)
+                Text(title).font(.ui(12)).lineLimit(1)
+                Spacer(minLength: Style.space8)
+                if let count { CountText(count: count) }
+            }
+        }
+    }
+
 }
 import SwiftUI
 
@@ -129,16 +185,23 @@ struct FeedRow: View {
     let feed: Feed
 
     var body: some View {
-        HStack(spacing: 8) {
-            Label(feed.title, systemImage: "newspaper").lineLimit(1)
-            Spacer()
-            if let failure = library.failures[feed.id] {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                    .help(failure)
+        SidebarRow(
+            selected: library.selectedFeed == feed.id,
+            action: { library.selectedFeed = feed.id }
+        ) {
+            HStack(spacing: Style.space8) {
+                Text(feed.title).font(.ui(12)).lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: Style.space8)
+                if let failure = library.failures[feed.id] {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.ui(11))
+                        .foregroundStyle(.orange)
+                        .help(failure)
+                }
+                CountText(count: library.unread[feed.id] ?? 0)
             }
         }
-        .badge(library.unread[feed.id] ?? 0)
     }
 }
 
@@ -146,5 +209,45 @@ extension SidebarView {
     func promptNewFolder(for feed: Feed) {
         newFolderName = ""
         feedToFile = feed
+    }
+}
+import SwiftUI
+
+struct SidebarStatusBar: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Hairline()
+            HStack(spacing: Style.space8) {
+                SettingsLink { Image(systemName: "gearshape") }
+                    .buttonStyle(.borderless)
+                    .help("Settings")
+                status
+                Spacer()
+                Button {
+                    Task { await library.refreshAll() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.borderless)
+                .disabled(library.isRefreshing)
+                .help("Refresh All")
+            }
+            .font(.ui(11))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, Style.space16)
+            .frame(height: Style.barHeight)
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if library.isRefreshing {
+            ProgressView().controlSize(.small).scaleEffect(0.7)
+            Text("Refreshing…")
+        } else if let updated = library.lastRefreshed {
+            Text("Updated \(updated, format: .relative(presentation: .named))")
+        }
     }
 }
