@@ -40,9 +40,70 @@ extension Library {
         loadArticles()
     }
 
-    func markFeedRead(_ id: Int64) {
-        try? db.run("UPDATE articles SET read = 1 WHERE feed_id = ?", [id])
+    var daySections: [(title: String, articles: [Article])] {
+        if selectedFeed == Library.digestID && !isSearching {
+            let groups = Dictionary(grouping: visibleArticles, by: \.feedTitle)
+            return groups.keys.sorted().map { ($0, groups[$0] ?? []) }
+        }
+        let calendar = Calendar.current
+        let groups = Dictionary(grouping: visibleArticles) { article in
+            article.pubDate.map { calendar.startOfDay(for: $0) }
+                ?? Date.distantPast
+        }
+        let oldest = SortOrder.isOldestFirst()
+        return groups.keys.sorted(by: oldest ? (<) : (>)).map { day in
+            let title: String
+            if day == .distantPast {
+                title = "Undated"
+            } else if calendar.isDateInToday(day) {
+                title = "Today"
+            } else if calendar.isDateInYesterday(day) {
+                title = "Yesterday"
+            } else {
+                title = day.formatted(
+                    .dateTime.weekday(.wide).month(.wide).day())
+            }
+            let articles = groups[day] ?? []
+            return (title, oldest ? articles.reversed() : articles)
+        }
+    }
+
+    var displayOrder: [Article] {
+        isSearching ? visibleArticles : daySections.flatMap(\.articles)
+    }
+
+    func markRead(ids: [Int64]) {
+        guard !ids.isEmpty else { return }
+        let list = ids.map(String.init).joined(separator: ",")
+        try? db.run("UPDATE articles SET read = 1 WHERE id IN (\(list))")
         loadArticles()
+    }
+
+    func markAbove(_ id: Int64) {
+        markRead(ids: idsAbove(displayOrder.map(\.id), of: id))
+    }
+
+    func markBelow(_ id: Int64) {
+        markRead(ids: idsBelow(displayOrder.map(\.id), of: id))
+    }
+
+    func markOlderRead(days: Int) {
+        let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
+        try? db.run(
+            "UPDATE articles SET read = 1 WHERE pub_date < ? AND starred = 0",
+            [cutoff.sqlText])
+        loadArticles()
+    }
+
+    func copyMarkdown(_ id: Int64) {
+        guard let full = fullArticle(id) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            articleMarkdown(
+                title: full.article.title, link: full.article.link,
+                html: full.content), forType: .string)
+    }
+
     func setFolder(_ folder: String, for feed: Feed) {
         try? db.run(
             "UPDATE feeds SET folder = ? WHERE id = ?",

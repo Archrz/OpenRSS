@@ -10,6 +10,11 @@ enum Prefs {
     static let showSummariesKey = "showSummaries"
     static let appearanceKey = "appearance"
     static let mutedWordsKey = "mutedWords"
+    static let sortOrderKey = "sortOrder"
+    static let readerFontKey = "readerFont"
+    static let sortOrders = ["newest", "oldest"]
+    static let readerFonts = ["sans", "serif", "mono"]
+
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             appearanceKey: Default.appearance,

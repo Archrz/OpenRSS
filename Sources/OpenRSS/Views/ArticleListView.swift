@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ArticleListView: View {
     @Environment(Library.self) private var library
+    @AppStorage(Prefs.sortOrderKey) private var sortOrder = Prefs.Default
+        .sortOrder
 
     var body: some View {
         @Bindable var library = library
@@ -11,9 +13,9 @@ struct ArticleListView: View {
             if library.isSearching {
                 rows(library.visibleArticles)
             } else {
-                ForEach(sections, id: \.title) { section in
+                ForEach(library.daySections, id: \.title) { section in
                     Text(section.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ui(12, .semibold))
                         .foregroundStyle(.secondary)
                         .padding(.top, 8)
                         .selectionDisabled()
@@ -22,15 +24,18 @@ struct ArticleListView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top) { SearchField() }
+        .onKeyPress(characters: CharacterSet(charactersIn: "jkmso u/r")) {
+            press in
+            handle(press.characters)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Style.pane)
+        .safeAreaInset(edge: .top) { header }
         .overlay { emptyState }
         .navigationTitle(library.title)
         .navigationSubtitle(subtitle)
-        .toolbar {
-            ToolbarItem {
-                Picker("Show", selection: $library.unreadOnly) {
-                    Text("All").tag(false)
-                    Text("Unread").tag(true)
+    }
+
     private var header: some View {
         @Bindable var library = library
 

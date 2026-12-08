@@ -7,6 +7,8 @@ struct ArticleWebView: NSViewRepresentable {
     let html: String
     @AppStorage(Prefs.readerTextSize) private var textSize = Prefs.Default
         .textSize
+    @AppStorage(Prefs.readerFontKey) private var readerFont = Prefs.Default
+        .readerFont
     @Environment(\.colorScheme) private var scheme
 
     private var dark: Bool { scheme == .dark }
@@ -37,9 +39,14 @@ struct ArticleWebView: NSViewRepresentable {
         return words < 150 ? nil : "\(max(1, words / 230)) min read"
     }
 
-    private func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
+    private var fontFamily: String {
+        switch readerFont {
+        case "serif": "ui-serif, 'New York', Georgia, serif"
+        case "mono": "ui-monospace, Menlo, monospace"
+        default: "-apple-system"
+        }
+    }
+
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {

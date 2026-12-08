@@ -25,11 +25,14 @@ struct SettingsView: View {
     @State var category = SettingsCategory.general
     @State var expanded: Set<SettingsCategory> = [.general]
     @State var target = ""
+    @State var olderDays = 7
     @AppStorage(Prefs.appearanceKey) var appearance = Prefs.Default.appearance
     @AppStorage(Prefs.compactListKey) var compact = Prefs.Default.compactList
     @AppStorage(Prefs.showSummariesKey) var showSummaries = Prefs.Default
         .showSummaries
     @AppStorage(Prefs.mutedWordsKey) var mutedWords = Prefs.Default.mutedWords
+    @AppStorage(Prefs.sortOrderKey) var sortOrder = Prefs.Default.sortOrder
+    @AppStorage(Prefs.readerFontKey) var readerFont = Prefs.Default.readerFont
     @AppStorage(Prefs.refreshMinutes) var refreshMinutes = Prefs.Default
         .refreshMinutes
     @AppStorage(Prefs.readerTextSize) var textSize = Prefs.Default.textSize
@@ -297,6 +300,45 @@ extension SettingsView {
         readerRows
     }
 
+    @ViewBuilder
+    private var readerRows: some View {
+        heading(.appearance, "Reader")
+        row(
+            .appearance, "Reader Font",
+            "Typeface of the article text in the reader."
+        ) {
+            choice(
+                $readerFont,
+                [("Sans", "sans"), ("Serif", "serif"), ("Mono", "mono")])
+        }
+        row(.appearance, "Text Size", "Size of the article text in the reader.")
+        {
+            HStack(spacing: 8) {
+                Button("Smaller", systemImage: "minus") {
+                    textSize = max(13, textSize - 1)
+                }
+                .disabled(textSize <= 13)
+                Text("\(textSize) pt").monospacedDigit().frame(width: 48)
+                Button("Larger", systemImage: "plus") {
+                    textSize = min(26, textSize + 1)
+                }
+                .disabled(textSize >= 26)
+            }
+            .buttonStyle(.bordered)
+            .labelStyle(.iconOnly)
+        }
+        row(
+            .appearance, "Article Width",
+            "How wide the article text can grow. Full uses all the space."
+        ) {
+            choice(
+                $readerWidth,
+                [
+                    ("Narrow", 560), ("Medium", 720), ("Wide", 900),
+                    ("Wider", 1100), ("Full", 0),
+                ])
+        }
+    }
 }
 import AppKit
 import SwiftUI
