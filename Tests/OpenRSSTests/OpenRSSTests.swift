@@ -62,14 +62,16 @@ final class ExtractorTests: XCTestCase {
 }
 import XCTest
 
+@testable import OpenRSS
+
 final class FeedParserTests: XCTestCase {
     func testRSS() throws {
         let xml = """
-        <rss><channel><title>Site</title>
-        <item><title>One</title><link>https://a.test/1</link><pubDate>Mon, 02 Jan 2006 15:04:05 +0000</pubDate>
-        <dc:creator>Ann</dc:creator><description><![CDATA[<p>Hello &amp; bye</p>]]></description></item>
-        </channel></rss>
-        """
+            <rss><channel><title>Site</title>
+            <item><title>One</title><link>https://a.test/1</link><pubDate>Mon, 02 Jan 2006 15:04:05 +0000</pubDate>
+            <dc:creator>Ann</dc:creator><description><![CDATA[<p>Hello &amp; bye</p>]]></description></item>
+            </channel></rss>
+            """
         let result = try FeedClient.parse(Data(xml.utf8))
         XCTAssertEqual(result.title, "Site")
         XCTAssertEqual(result.articles.count, 1)
@@ -81,11 +83,11 @@ final class FeedParserTests: XCTestCase {
 
     func testAtom() throws {
         let xml = """
-        <feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>
-        <entry><title>Two</title><link rel="alternate" href="https://b.test/2"/><id>x</id>
-        <published>2024-05-01T10:00:00Z</published><author><name>Bob</name><email>b@b.test</email></author>
-        <content type="html">&lt;p&gt;Body&lt;/p&gt;</content></entry></feed>
-        """
+            <feed xmlns="http://www.w3.org/2005/Atom"><title>Blog</title>
+            <entry><title>Two</title><link rel="alternate" href="https://b.test/2"/><id>x</id>
+            <published>2024-05-01T10:00:00Z</published><author><name>Bob</name><email>b@b.test</email></author>
+            <content type="html">&lt;p&gt;Body&lt;/p&gt;</content></entry></feed>
+            """
         let result = try FeedClient.parse(Data(xml.utf8))
         XCTAssertEqual(result.title, "Blog")
         XCTAssertEqual(result.articles[0].link, "https://b.test/2")
@@ -95,7 +97,8 @@ final class FeedParserTests: XCTestCase {
     }
 
     func testJSONFeed() throws {
-        let json = #"{"title":"J","items":[{"id":"1","url":"https://c.test/3","title":"Three","content_html":"<p>x</p>","date_published":"2024-05-01T10:00:00Z","authors":[{"name":"Cy"}]}]}"#
+        let json =
+            #"{"title":"J","items":[{"id":"1","url":"https://c.test/3","title":"Three","content_html":"<p>x</p>","date_published":"2024-05-01T10:00:00Z","authors":[{"name":"Cy"}]}]}"#
         let result = try FeedClient.parse(Data(json.utf8))
         XCTAssertEqual(result.title, "J")
         XCTAssertEqual(result.articles[0].author, "Cy")
@@ -103,7 +106,8 @@ final class FeedParserTests: XCTestCase {
     }
 
     func testNotAFeed() {
-        XCTAssertThrowsError(try FeedClient.parse(Data("<html><body>hi</body></html>".utf8)))
+        XCTAssertThrowsError(
+            try FeedClient.parse(Data("<html><body>hi</body></html>".utf8)))
     }
 
     func testDiscoverFeedFromWebsite() {
@@ -118,12 +122,66 @@ final class FeedParserTests: XCTestCase {
                 base: URL(string: "https://x.test")!))
     }
 
+    func testResponseChecks() {
+        XCTAssertThrowsError(
+            try FeedClient.check(status: 429, retryAfter: "120", length: 0)
+        ) {
+            XCTAssertEqual($0 as? FeedError, .rateLimited(retryAfter: 120))
         }
-        let ranked = rank([row(1, "an android bug"), row(2, "android zero day exploit"), row(3, "cooking")], keywords: ["android", "zero day"])
-        XCTAssertEqual(ranked.map(\.article.id), [2, 1])
-        XCTAssertEqual(ranked[0].matched, 2)
+        XCTAssertThrowsError(
+            try FeedClient.check(status: 503, retryAfter: nil, length: 0)
+        ) {
+            XCTAssertEqual($0 as? FeedError, .rateLimited(retryAfter: 300))
+        }
+        XCTAssertThrowsError(
+            try FeedClient.check(
+                status: 200, retryAfter: nil, length: 11 * 1024 * 1024)
+        ) {
+            XCTAssertEqual($0 as? FeedError, .tooLarge)
+        }
+        XCTAssertThrowsError(
+            try FeedClient.check(status: 500, retryAfter: nil, length: 0))
+        XCTAssertNoThrow(
+            try FeedClient.check(status: 200, retryAfter: nil, length: -1))
+    }
+
+    func testURLKeyNormalisation() {
+        let same = [
+            "https://www.Example.com/feed/", "http://example.com/feed",
+            "example.com/feed//",
+            "https://example.com/feed#top",
+        ]
+        XCTAssertEqual(Set(same.map(FeedURL.key)).count, 1)
+        XCTAssertNotEqual(
+            FeedURL.key("https://example.com/a"),
+            FeedURL.key("https://example.com/b"))
+        XCTAssertNotEqual(
+            FeedURL.key("https://example.com/Feed"),
+            FeedURL.key("https://example.com/feed"))
+        XCTAssertTrue(FeedURL.isWeb("https://a.com/x"))
+        XCTAssertFalse(FeedURL.isWeb("file:///etc/passwd"))
+        XCTAssertFalse(FeedURL.isWeb("javascript:alert(1)"))
+    }
+
+    func testMessageMapping() {
+        XCTAssertTrue(
+            FeedError.message(for: URLError(.notConnectedToInternet)).contains(
+                "offline"))
+        XCTAssertTrue(
+            FeedError.message(for: URLError(.timedOut)).contains("timed out"))
+        XCTAssertTrue(
+            FeedError.message(for: FeedError.unrecognized).hasPrefix(
+                "Not a feed"))
+        XCTAssertEqual(
+            FeedError.message(for: NSError(domain: "x", code: 1)),
+            "Couldn't refresh this feed.")
+        XCTAssertTrue(
+            FeedError.message(for: FeedError.status(404)).contains("404"))
+    }
 }
 import XCTest
+
+@testable import OpenRSS
 
 @MainActor
 final class OPMLTests: XCTestCase {
@@ -141,8 +199,55 @@ final class OPMLTests: XCTestCase {
         XCTAssertEqual(found.first { $0.folder == "News" }?.title, "A & B")
     }
 
+    func testOPMLHardening() async throws {
+        let library = Library(
+            databaseURL: try tempDir().appendingPathComponent("a.db")
+        ) { _ in empty() }
+        let xml = """
+            <opml><body>
+            <outline text="A" xmlUrl="https://a.com/feed"/>
+            <outline text="A again" xmlUrl="http://www.a.com/feed/"/>
+            <outline text="Bad" xmlUrl="javascript:alert(1)"/>
+            <outline text="File" xmlUrl="file:///etc/passwd"/>
+            <outline text="B" xmlUrl="https://b.com/feed"/>
+            </body></opml>
+            """
+        let result = await library.importOPMLDetailed(Data(xml.utf8))
+        XCTAssertEqual(result.imported, 2)
+        XCTAssertEqual(result.skipped, 3)
+        let count = await library.importOPML(Data(xml.utf8))
+        XCTAssertEqual(count, 0)
+    }
+
+    func testOPMLCapsAtTwoThousand() async throws {
+        let library = Library(
+            databaseURL: try tempDir().appendingPathComponent("a.db")
+        ) { _ in empty() }
+        let outlines = (0..<2100).map {
+            "<outline text=\"f\($0)\" xmlUrl=\"https://h\($0).com/f\"/>"
+        }.joined()
+        let result = await library.importOPMLDetailed(
+            Data("<opml><body>\(outlines)</body></opml>".utf8))
+        XCTAssertEqual(result.imported, 2000)
+        XCTAssertEqual(result.skipped, 100)
+        XCTAssertEqual(library.feeds.count, 2000)
+    }
+
+    func testMalformedOPMLDoesNotCrash() async throws {
+        let library = Library(
+            databaseURL: try tempDir().appendingPathComponent("a.db")
+        ) { _ in empty() }
+        let result = await library.importOPMLDetailed(
+            Data("<opml><body><outline xmlUrl=\"https://a.com/f\"".utf8))
+        XCTAssertEqual(result.imported, 0)
+        let garbage = await library.importOPMLDetailed(
+            Data([0xFF, 0x00, 0x13]))
+        XCTAssertEqual(garbage.imported, 0)
+    }
 }
 import XCTest
+
+@testable import OpenRSS
 
 final class DatabaseTests: XCTestCase {
     func testStarredColumnIsAddedToAnOldDatabase() throws {
@@ -195,13 +300,169 @@ final class DatabaseTests: XCTestCase {
 }
 
 final class DatabaseSafetyTests: XCTestCase {
+    private func legacyDatabase(at path: String) throws {
+        let db = try Database(path: path)
+        try db.execute("ALTER TABLE feeds DROP COLUMN custom_title")
+        try db.run(
+            "INSERT INTO feeds(url, title) VALUES('https://a.com/f', 'A')")
     }
 
-    func testDiscoverFeedFromWebsite() {
-        let html = #"<html><head><link rel="stylesheet" href="/a.css"><LINK rel="alternate" type="application/rss+xml" href="/feed.xml"></head></html>"#
-        let url = FeedClient.discoverFeed(in: Data(html.utf8), base: URL(string: "https://x.test/blog")!)
-        XCTAssertEqual(url?.absoluteString, "https://x.test/feed.xml")
-        XCTAssertNil(FeedClient.discoverFeed(in: Data("<html></html>".utf8), base: URL(string: "https://x.test")!))
+    func testBackupMadeBeforeMigrationOnly() throws {
+        let path = try tempDir().appendingPathComponent("o.db").path
+        try legacyDatabase(at: path)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path + ".bak"))
+        _ = try Database(path: path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: path + ".bak"))
+        let backup = try Database(path: path + ".bak")
+        XCTAssertEqual(
+            try backup.query("SELECT count(*) FROM feeds") { $0.int(0) }[0], 1)
+    }
+
+    func testNoMigrationNoBackupAndNoFreshBackup() throws {
+        let path = try tempDir().appendingPathComponent("o.db").path
+        _ = try Database(path: path)
+        _ = try Database(path: path)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path + ".bak"))
+    }
+
+    func testBackupKeepsOnlyLatest() throws {
+        let path = try tempDir().appendingPathComponent("o.db").path
+        try legacyDatabase(at: path)
+        _ = try Database(path: path)
+        try legacyDatabase2(path)
+        _ = try Database(path: path)
+        let backup = try Database(path: path + ".bak")
+        XCTAssertEqual(
+            try backup.query("SELECT count(*) FROM feeds") { $0.int(0) }[0], 2)
+    }
+
+    private func legacyDatabase2(_ path: String) throws {
+        let db = try Database(path: path)
+        try db.run(
+            "INSERT INTO feeds(url, title) VALUES('https://b.com/f', 'B')")
+        try db.execute("ALTER TABLE feeds DROP COLUMN custom_title")
+    }
+
+    func testBrokenFileIsMovedAsideAndFreshStarts() throws {
+        let dir = try tempDir()
+        let path = dir.appendingPathComponent("o.db").path
+        try Data("this is not a database at all".utf8).write(
+            to: URL(fileURLWithPath: path))
+        let db = Database.openOrRecover(path: path)
+        XCTAssertEqual(
+            try db.query("SELECT count(*) FROM feeds") { $0.int(0) }[0], 0)
+        let names = try FileManager.default.contentsOfDirectory(
+            atPath: dir.path)
+        XCTAssertTrue(names.contains { $0.hasPrefix("o.db.broken-") })
+    }
+
+    func testWALAndBusyTimeout() throws {
+        let db = try Database(
+            path: try tempDir().appendingPathComponent("o.db").path)
+        XCTAssertEqual(
+            try db.query("PRAGMA journal_mode") { $0.text(0) }[0], "wal")
+        XCTAssertEqual(
+            try db.query("PRAGMA busy_timeout") { $0.int(0) }[0], 3000)
+    }
+}
+import XCTest
+
+@testable import OpenRSS
+
+private actor Gauge {
+    var running = 0
+    var peak = 0
+    var total = 0
+    func enter() {
+        running += 1
+        total += 1
+        peak = max(peak, running)
+    }
+
+    func leave() { running -= 1 }
+}
+
+@MainActor
+final class LibraryTests: XCTestCase {
+    func testSlidingWindowNeverExceedsLimit() async {
+        let gauge = Gauge()
+        var seen = 0
+        await Library.slidingWindow(
+            Array(0..<40), limit: 5,
+            work: { _ in
+                await gauge.enter()
+                try? await Task.sleep(nanoseconds: 2_000_000)
+                await gauge.leave()
+                return 1
+            },
+            each: { seen += $0 })
+        let peak = await gauge.peak
+        XCTAssertEqual(seen, 40)
+        XCTAssertLessThanOrEqual(peak, 5)
+        XCTAssertGreaterThan(peak, 1)
+    }
+
+    func testRefreshAllCapsAtEightAndKeepsState() async throws {
+        let gauge = Gauge()
+        let dir = try tempDir()
+        let library = Library(databaseURL: dir.appendingPathComponent("a.db")) {
+            _ in
+            await gauge.enter()
+            try? await Task.sleep(nanoseconds: 2_000_000)
+            await gauge.leave()
+            return empty()
+        }
+        for index in 0..<30 {
+            try library.db.run(
+                "INSERT INTO feeds(url, title) VALUES(?, ?)",
+                ["https://e\(index).com/f", "f\(index)"])
+        }
+        library.reload()
+        await library.refreshAll()
+        let peak = await gauge.peak
+        let total = await gauge.total
+        XCTAssertEqual(total, 30)
+        XCTAssertLessThanOrEqual(peak, 8)
+        XCTAssertFalse(library.isRefreshing)
+        XCTAssertNotNil(library.lastRefreshed)
+    }
+
+    func testFailuresAreReadableAndRateLimitBacksOff() async throws {
+        let dir = try tempDir()
+        let library = Library(databaseURL: dir.appendingPathComponent("a.db")) {
+            feed in
+            if feed.url.contains("slow") {
+                throw FeedError.rateLimited(retryAfter: 600)
+            }
+            throw URLError(.timedOut)
+        }
+        try library.db.run(
+            "INSERT INTO feeds(url, title) VALUES('https://slow.com/f', 's')")
+        try library.db.run(
+            "INSERT INTO feeds(url, title) VALUES('https://other.com/f', 'o')")
+        library.reload()
+        await library.refreshAll()
+        let messages = Set(library.failures.values)
+        XCTAssertTrue(messages.contains { $0.contains("timed out") })
+        XCTAssertTrue(messages.contains { $0.contains("10 minutes") })
+        let slow = try XCTUnwrap(
+            library.feeds.first { $0.url.contains("slow") })
+        XCTAssertNotNil(library.backoff[slow.id])
+    }
+
+    func testAddFeedDetectsDuplicatesAndRejectsBadSchemes() async throws {
+        let library = Library(
+            databaseURL: try tempDir().appendingPathComponent("a.db")
+        ) { _ in empty("Example") }
+        let first = await library.addFeed("https://example.com/feed/")
+        XCTAssertNil(first)
+        let again = await library.addFeed("http://www.example.com/feed")
+        XCTAssertEqual(again, "Already subscribed to Example.")
+        let bad = await library.addFeed("ftp://example.com/feed")
+        XCTAssertEqual(bad, FeedError.badURL.errorDescription)
+        XCTAssertEqual(library.feeds.count, 1)
+    }
+
 }
 import XCTest
 

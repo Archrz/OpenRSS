@@ -43,6 +43,25 @@ final class Library {
         digestID: "Digest",
     ]
 
+    @ObservationIgnored var fetcher:
+        @Sendable (Feed) async throws -> FetchResult
+    @ObservationIgnored var maxConcurrentFetches = 8
+    @ObservationIgnored var backoff: [Int64: Date] = [:]
+
+    init(
+        databaseURL: URL? = nil,
+        fetcher: @escaping @Sendable (Feed) async throws -> FetchResult = {
+            try await FeedClient.fetch($0)
+        }
+    ) {
+        self.fetcher = fetcher
+        db = Database.openOrRecover(
+            path: (databaseURL ?? Library.databaseURL()).path)
+        articleCap = Int(
+            (try? db.query("SELECT article_cap FROM settings WHERE id = 1") {
+                $0.int(0)
+            }.first)
+                ?? 0)
         reload()
     }
 
@@ -81,11 +100,17 @@ final class Library {
 
     private static func databaseURL() -> URL {
         let files = FileManager.default
-        let folder = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("OpenRSS")
-        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let folder = files.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("OpenRSS")
+        try? files.createDirectory(
+            at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("openrss.db")
-        let old = files.homeDirectoryForCurrentUser.appendingPathComponent(".local/share/openrss/openrss.db")
-        if !files.fileExists(atPath: url.path), files.fileExists(atPath: old.path) {
+        let old = files.homeDirectoryForCurrentUser.appendingPathComponent(
+            ".local/share/openrss/openrss.db")
+        if !files.fileExists(atPath: url.path),
+            files.fileExists(atPath: old.path)
+        {
             try? files.copyItem(at: old, to: url)
         }
         return url

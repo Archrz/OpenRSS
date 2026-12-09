@@ -1,6 +1,8 @@
 import Foundation
 
 extension Library {
+    static let opmlFeedLimit = 2000
+
     func importOPML(_ data: Data) async -> Int {
         await importOPMLDetailed(data).imported
     }
@@ -83,12 +85,16 @@ enum OPMLReader {
         }
     }
 
-    static func feedURLs(in data: Data) -> [(url: String, title: String)] {
+    static let parseLimit = 20000
+
+    static func scan(_ data: Data) -> (
+        feeds: [(url: String, title: String, folder: String)], invalid: Int
+    ) {
         let delegate = Delegate()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
         parser.parse()
-        return delegate.found
+        return (delegate.found, delegate.invalid)
     }
 
     static func document(for feeds: [Feed]) -> String {
