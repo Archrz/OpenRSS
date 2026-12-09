@@ -5,17 +5,25 @@ extension Library {
         var url = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !url.isEmpty else { return nil }
         if !url.contains("://") { url = "https://" + url }
+        guard FeedURL.isWeb(url) else {
+            return FeedError.badURL.errorDescription
+        }
 
+        let key = FeedURL.key(url)
+        if let existing = feeds.first(where: { FeedURL.key($0.url) == key }) {
+            return "Already subscribed to \(existing.title)."
+        }
         do {
-            let existing = try db.query("SELECT id FROM feeds WHERE url = ?", [url]) { $0.int(0) }
-            if existing.isEmpty {
-                try db.run("INSERT INTO feeds(url, title) VALUES(?, ?)", [url, url])
-            }
+            try db.run(
+                "INSERT OR IGNORE INTO feeds(url, title) VALUES(?, ?)",
+                [url, url])
         } catch {
-            return error.localizedDescription
+            return "Couldn't save the subscription."
         }
         reload()
-        guard let feed = feeds.first(where: { $0.url == url }) else { return nil }
+        guard let feed = feeds.first(where: { $0.url == url }) else {
+            return nil
+        }
         await refresh(feed)
         return failures[feed.id]
     }
@@ -25,35 +33,65 @@ extension Library {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        await withTaskGroup(of: (Feed, Result<FetchResult, Error>).self) { group in
-            for feed in feeds {
-                group.addTask {
-                    do { return (feed, .success(try await FeedClient.fetch(feed))) } catch { return (feed, .failure(error)) }
+        let now = Date()
+        let due = feeds.filter { (backoff[$0.id] ?? .distantPast) <= now }
+        let fetch = fetcher
+        await Library.slidingWindow(
+            due, limit: maxConcurrentFetches,
+            work: { feed -> (Feed, Result<FetchResult, Error>) in
+                do { return (feed, .success(try await fetch(feed))) } catch {
+                    return (feed, .failure(error))
                 }
-            }
-            for await (feed, result) in group {
-                apply(result, to: feed)
-            }
-        }
+            },
+            each: { apply($0.1, to: $0.0) })
         lastRefreshed = Date()
         reload()
     }
 
+    @MainActor
+    static func slidingWindow<Item: Sendable, Output: Sendable>(
+        _ items: [Item], limit: Int,
+        work: @escaping @Sendable (Item) async -> Output,
+        each: (Output) -> Void
+    ) async {
+        await withTaskGroup(of: Output.self) { group in
+            var next = items.makeIterator()
+            var running = 0
+            while running < max(limit, 1), let item = next.next() {
+                group.addTask { await work(item) }
+                running += 1
+            }
+            while let output = await group.next() {
+                each(output)
+                if let item = next.next() { group.addTask { await work(item) } }
+            }
+        }
+    }
+
     func refresh(_ feed: Feed) async {
-        let result: Result<FetchResult, Error>
-        do { result = .success(try await FeedClient.fetch(feed)) } catch { result = .failure(error) }
-        apply(result, to: feed)
+        do { apply(.success(try await fetcher(feed)), to: feed) } catch {
+            apply(.failure(error), to: feed)
+        }
         reload()
     }
 
     private func apply(_ result: Result<FetchResult, Error>, to feed: Feed) {
         switch result {
         case .failure(let error):
-            failures[feed.id] = error.localizedDescription
+            failures[feed.id] = FeedError.message(for: error)
+            if case FeedError.rateLimited(let seconds) = error {
+                backoff[feed.id] = Date().addingTimeInterval(
+                    TimeInterval(seconds))
+            }
         case .success(let fetched):
             failures[feed.id] = nil
-            if !fetched.notModified {
-                try? store(fetched, in: feed)
+            backoff[feed.id] = nil
+            if !fetched.notModified, let added = try? store(fetched, in: feed),
+                feed.notify, added.count > 0
+            {
+                Notifier.post(
+                    feed: feed.title, count: added.count,
+                    firstTitle: added.firstTitle)
             }
         }
     }

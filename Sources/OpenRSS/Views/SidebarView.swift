@@ -117,9 +117,10 @@ extension SidebarView {
         .padding(Style.space8)
     }
 
-    private func addFeed() {
+    func addFeed() {
         let input = newFeedURL
-        guard !input.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        guard !isAdding, !input.trimmingCharacters(in: .whitespaces).isEmpty
+        else { return }
         isAdding = true
         addError = nil
         Task {
@@ -128,6 +129,7 @@ extension SidebarView {
             isAdding = false
         }
     }
+
 }
 import SwiftUI
 
