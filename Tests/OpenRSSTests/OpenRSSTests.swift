@@ -463,6 +463,22 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(library.feeds.count, 1)
     }
 
+    func testRenamePersistsAcrossRefresh() async throws {
+        let dir = try tempDir()
+        let path = dir.appendingPathComponent("a.db")
+        let library = Library(databaseURL: path) { _ in empty("Server Title") }
+        _ = await library.addFeed("https://example.com/feed")
+        let id = try XCTUnwrap(library.feeds.first).id
+        XCTAssertEqual(library.feeds.first?.title, "Server Title")
+        library.renameFeed(id, "  Mine ")
+        await library.refreshAll()
+        XCTAssertEqual(library.feeds.first?.title, "Mine")
+        let reopened = Library(databaseURL: path) { _ in empty("Server Title") }
+        XCTAssertEqual(reopened.feeds.first?.title, "Mine")
+        reopened.renameFeed(id, "")
+        await reopened.refreshAll()
+        XCTAssertEqual(reopened.feeds.first?.title, "Server Title")
+    }
 }
 import XCTest
 

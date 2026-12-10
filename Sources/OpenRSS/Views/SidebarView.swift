@@ -8,6 +8,8 @@ struct SidebarView: View {
     @State var feedToRemove: Feed?
     @State var feedToFile: Feed?
     @State var newFolderName = ""
+    @State var feedToRename: Feed?
+    @State var renameText = ""
     @State var collapsed: Set<String> = []
     @FocusState var addFocused: Bool
 
@@ -69,6 +71,14 @@ struct SidebarView: View {
         .focusEffectDisabled()
         .onKeyPress(.downArrow) { step(1) }
         .onKeyPress(.upArrow) { step(-1) }
+    }
+
+    private func commitRename() {
+        if let feed = feedToRename {
+            library.renameFeed(
+                feed.id, renameText.trimmingCharacters(in: .whitespaces))
+        }
+        feedToRename = nil
     }
 
     private func commitNewFolder() {
@@ -176,6 +186,31 @@ extension SidebarView {
         }
     }
 
+    var navigationOrder: [Int64] {
+        [
+            0, Library.todayID, Library.unreadID, Library.digestID,
+            Library.starredID,
+        ]
+            + sections.flatMap { section -> [Int64] in
+                let header =
+                    library.folders.firstIndex(of: section.folder).map {
+                        [Library.folderID($0)]
+                    } ?? []
+                return header
+                    + (collapsed.contains(section.name)
+                        ? [] : section.feeds.map(\.id))
+            }
+    }
+
+    func step(_ direction: Int) -> KeyPress.Result {
+        let order = navigationOrder
+        guard let index = order.firstIndex(of: library.selectedFeed) else {
+            return .ignored
+        }
+        library.selectedFeed =
+            order[max(0, min(order.count - 1, index + direction))]
+        return .handled
+    }
 }
 import SwiftUI
 
