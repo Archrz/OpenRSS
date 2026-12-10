@@ -131,6 +131,14 @@ final class Library {
         loadArticles()
     }
 
+    func renameFeed(_ id: Int64, _ title: String) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        try? db.run(
+            "UPDATE feeds SET custom_title = ?1, title = CASE WHEN ?1 = '' THEN url ELSE ?1 END WHERE id = ?2",
+            [name, id])
+        reload()
+    }
+
     func scope(for id: Int64) -> (sql: String, args: [Any?]) {
         let cutoff = Date().addingTimeInterval(-86400).sqlText
         switch id {
