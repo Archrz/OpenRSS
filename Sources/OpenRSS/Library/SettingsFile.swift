@@ -91,4 +91,35 @@ final class SettingsFile {
         }
     }
 
+    func serialized() -> String {
+        let muted = (defaults.string(forKey: Prefs.mutedWordsKey) ?? "")
+            .split(separator: ",").map {
+                $0.trimmingCharacters(in: .whitespaces)
+            }.filter { !$0.isEmpty }
+        var values: [String: Any] = [
+            "theme": Self.themes[
+                min(max(defaults.integer(forKey: Prefs.appearanceKey), 0), 2)],
+            "text_size": defaults.integer(forKey: Prefs.readerTextSize),
+            "article_width": defaults.integer(forKey: Prefs.readerWidth),
+            "refresh_minutes": defaults.integer(forKey: Prefs.refreshMinutes),
+            "muted_words": muted,
+            "keep_per_feed": keepPerFeed?.get() ?? 0,
+            "saved_searches": savedSearches?.get() ?? [],
+        ]
+        for (name, key) in Self.boolKeys {
+            values[name] = defaults.bool(forKey: key)
+        }
+        for (name, key, allowed, fallback) in Self.choiceKeys {
+            values[name] =
+                defaults.string(forKey: key).flatMap {
+                    allowed.contains($0) ? $0 : nil
+                } ?? fallback
+        }
+        let data = try? JSONSerialization.data(
+            withJSONObject: values,
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        return (data.flatMap { String(data: $0, encoding: .utf8) } ?? "{}")
+            + "\n"
+    }
+
 }
