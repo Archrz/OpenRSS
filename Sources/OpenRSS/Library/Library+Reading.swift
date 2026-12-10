@@ -24,6 +24,15 @@ extension Library {
         } else {
             try? db.run("UPDATE articles SET read = 1")
         }
+    func setNotify(_ on: Bool, for feed: Feed) {
+        if on { Notifier.requestAuthorization() }
+        setFeedFlag("notify", on, for: feed)
+    }
+
+    func setFullPage(_ on: Bool, for feed: Feed) {
+        setFeedFlag("full_page", on, for: feed)
+    }
+
     func setStarred(_ id: Int64, _ starred: Bool) {
         try? db.run(
             "UPDATE articles SET starred = ? WHERE id = ?",

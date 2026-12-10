@@ -96,14 +96,25 @@ extension Library {
         }
     }
 
-    private func store(_ fetched: FetchResult, in feed: Feed) throws {
+    @discardableResult
+    private func store(_ fetched: FetchResult, in feed: Feed) throws -> (
+        count: Int, firstTitle: String
+    ) {
         let now = Date().sqlText
+        let known = try db.query(
+            "SELECT count(*) FROM articles WHERE feed_id = ?", [feed.id]
+        ) { $0.int(0) }[0]
+        var added: (count: Int, firstTitle: String) = (0, "")
         try db.inTransaction {
             if let resolved = fetched.resolvedURL {
-                try db.run("UPDATE OR IGNORE feeds SET url = ? WHERE id = ?", [resolved, feed.id])
+                try db.run(
+                    "UPDATE OR IGNORE feeds SET url = ? WHERE id = ?",
+                    [resolved, feed.id])
             }
             if !fetched.title.isEmpty, feed.title == feed.url {
-                try db.run("UPDATE feeds SET title = ? WHERE id = ?", [fetched.title, feed.id])
+                try db.run(
+                    "UPDATE feeds SET title = ? WHERE id = ?",
+                    [fetched.title, feed.id])
             }
             for article in fetched.articles where !article.link.isEmpty {
                 try db.run(
@@ -111,15 +122,28 @@ extension Library {
                     INSERT OR IGNORE INTO articles(feed_id, link, title, author, author_email, pub_date, summary, content, fetched_at)
                     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    [feed.id, article.link, article.title, article.author, article.authorEmail,
-                     article.pubDate?.sqlText ?? "", summarize(article.content), article.content, now]
+                    [
+                        feed.id, article.link, article.title, article.author,
+                        article.authorEmail,
+                        article.pubDate?.sqlText ?? "",
+                        summarize(article.content), article.content,
+                        now,
+                    ]
                 )
+                if db.changes > 0, known > 0 {
+                    added.count += 1
+                    if added.firstTitle.isEmpty {
+                        added.firstTitle = article.title
+                    }
+                }
             }
-            try db.run("UPDATE feeds SET etag = ?, last_modified = ? WHERE id = ?", [fetched.etag, fetched.lastModified, feed.id])
+            try db.run(
+                "UPDATE feeds SET etag = ?, last_modified = ? WHERE id = ?",
+                [fetched.etag, fetched.lastModified, feed.id])
             if articleCap > 0 {
                 try db.run(
                     """
-                    DELETE FROM articles WHERE feed_id = ? AND id NOT IN (
+                    DELETE FROM articles WHERE feed_id = ? AND starred = 0 AND id NOT IN (
                         SELECT id FROM articles WHERE feed_id = ? ORDER BY pub_date DESC, fetched_at DESC LIMIT ?
                     )
                     """,
@@ -127,5 +151,6 @@ extension Library {
                 )
             }
         }
+        return added
     }
 }

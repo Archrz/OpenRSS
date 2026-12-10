@@ -287,6 +287,19 @@ extension SidebarView {
         smartRow("Starred", "star", Library.starredID)
     }
 
+    @ViewBuilder
+    var savedSearchRows: some View {
+        if !library.savedSearches.isEmpty {
+            Text("Saved searches")
+                .font(.ui(11, .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, Style.space8)
+                .frame(height: Style.rowHeight)
+                .padding(.top, Style.space16)
+            ForEach(library.savedSearches, id: \.self) { savedSearchRow($0) }
+        }
+    }
+
     func iconRow(
         _ title: String, _ icon: String, selected: Bool,
         action: @escaping () -> Void, count: Int? = nil
@@ -298,6 +311,26 @@ extension SidebarView {
                 Text(title).font(.ui(12)).lineLimit(1)
                 Spacer(minLength: Style.space8)
                 if let count { CountText(count: count) }
+            }
+        }
+    }
+
+    func smartRow(
+        _ title: String, _ icon: String, _ id: Int64, count: Int = 0
+    ) -> some View {
+        iconRow(
+            title, icon, selected: library.selectedFeed == id,
+            action: { library.selectedFeed = id }, count: count)
+    }
+
+    func savedSearchRow(_ text: String) -> some View {
+        iconRow(
+            text, "magnifyingglass", selected: library.query == text,
+            action: { library.query = text }
+        )
+        .contextMenu {
+            Button("Remove Saved Search", role: .destructive) {
+                library.removeSavedSearch(text)
             }
         }
     }
@@ -360,6 +393,40 @@ struct FeedRow: View {
 }
 
 extension SidebarView {
+    @ViewBuilder
+    func menu(for feed: Feed) -> some View {
+        Button("Refresh") { Task { await library.refresh(feed) } }
+        Button("Mark All as Read") { library.markFeedRead(feed.id) }
+        Toggle(
+            "Notify for New Articles",
+            isOn: Binding(
+                get: { feed.notify }, set: { library.setNotify($0, for: feed) })
+        )
+        Toggle(
+            "Always Load Full Article",
+            isOn: Binding(
+                get: { feed.fullPage },
+                set: { library.setFullPage($0, for: feed) }))
+        Button("Rename…") {
+            renameText = feed.title
+            feedToRename = feed
+        }
+        Menu("Move to Folder") {
+            ForEach(library.folders, id: \.self) { name in
+                Button(name) { library.setFolder(name, for: feed) }
+            }
+            Button("New Folder…") { promptNewFolder(for: feed) }
+            if !feed.folder.isEmpty {
+                Divider()
+                Button("Remove from Folder") {
+                    library.setFolder("", for: feed)
+                }
+            }
+        }
+        Divider()
+        Button("Remove…", role: .destructive) { feedToRemove = feed }
+    }
+
     func promptNewFolder(for feed: Feed) {
         newFolderName = ""
         feedToFile = feed

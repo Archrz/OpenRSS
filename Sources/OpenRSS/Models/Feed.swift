@@ -7,4 +7,6 @@ struct Feed: Identifiable, Hashable {
     var etag = ""
     var lastModified = ""
     var folder = ""
+    var notify = false
+    var fullPage = false
 }
