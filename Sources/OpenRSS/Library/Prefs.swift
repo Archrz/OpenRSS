@@ -8,6 +8,7 @@ enum Prefs {
 
     static let compactListKey = "compactList"
     static let showSummariesKey = "showSummaries"
+    static let savedSearchesKey = "savedSearches"
     static let appearanceKey = "appearance"
     static let mutedWordsKey = "mutedWords"
     static let sortOrderKey = "sortOrder"

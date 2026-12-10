@@ -13,6 +13,14 @@ final class Library {
     var isRefreshing = false
     var lastRefreshed: Date?
     var unreadOnly = false
+    var savedSearches: [String] =
+        UserDefaults.standard.stringArray(forKey: Prefs.savedSearchesKey) ?? []
+    {
+        didSet {
+            UserDefaults.standard.set(
+                savedSearches, forKey: Prefs.savedSearchesKey)
+        }
+    }
     var query = ""
 
     var articleCap = 0 {
@@ -38,10 +46,21 @@ final class Library {
     static let starredID: Int64 = -1
     static let todayID: Int64 = -2
     static let unreadID: Int64 = -3
+    static let digestID: Int64 = -4
+    static let folderBase: Int64 = -100
+
     private static let smartTitles = [
         starredID: "Starred", todayID: "Today", unreadID: "Unread",
         digestID: "Digest",
     ]
+
+    static func folderID(_ index: Int) -> Int64 { folderBase - Int64(index) }
+
+    func folderName(for id: Int64) -> String? {
+        let index = Int(Library.folderBase - id)
+        return id <= Library.folderBase && folders.indices.contains(index)
+            ? folders[index] : nil
+    }
 
     @ObservationIgnored var fetcher:
         @Sendable (Feed) async throws -> FetchResult
@@ -86,7 +105,12 @@ final class Library {
     }
 
     var matchBadges: [Int64: String] {
-        Dictionary(uniqueKeysWithValues: results.map { ($0.article.id, "\($0.matched)/\($0.total) matched") })
+        Dictionary(
+            uniqueKeysWithValues: results.map {
+                ($0.article.id, "\($0.matched)/\($0.total) matched")
+            })
+    }
+
     var folders: [String] {
         Set(feeds.map(\.folder).filter { !$0.isEmpty }).sorted()
     }
@@ -158,23 +182,34 @@ final class Library {
     }
 
     func loadArticles() {
-        let filter = selectedFeed > 0 ? "WHERE a.feed_id = ?" : ""
-        let args: [Any?] = selectedFeed > 0 ? [selectedFeed] : []
-        articles = (try? db.query(
-            "SELECT \(Article.columns) FROM articles a JOIN feeds f ON f.id = a.feed_id \(filter) ORDER BY a.pub_date DESC, a.fetched_at DESC",
-            args
-        ) { Article(row: $0) }) ?? []
+        let filter = scope(for: selectedFeed)
+        let order =
+            selectedFeed == Library.digestID
+            ? "f.title, a.pub_date DESC" : "a.pub_date DESC, a.fetched_at DESC"
+        articles =
+            (try? db.query(
+                "SELECT \(Article.columns) FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE \(filter.sql) ORDER BY \(order)",
+                filter.args
+            ) { Article(row: $0) }) ?? []
         loadCounts()
     }
 
     func loadCounts() {
-        let counts = (try? db.query("SELECT feed_id, count(*) FROM articles WHERE read = 0 GROUP BY feed_id") { ($0.int(0), Int($0.int(1))) }) ?? []
+        let counts =
+            (try? db.query(
+                "SELECT feed_id, count(*) FROM articles WHERE read = 0 GROUP BY feed_id"
+            ) { ($0.int(0), Int($0.int(1))) }) ?? []
         unread = Dictionary(uniqueKeysWithValues: counts)
-        articleTotal = Int((try? db.query("SELECT count(*) FROM articles") { $0.int(0) }.first) ?? 0)
-        let totalUnread = unread.values.reduce(0, +)
-        NSApplication.shared.dockTile.badgeLabel = totalUnread > 0 ? "\(totalUnread)" : nil
+        articleTotal = Int(
+            (try? db.query("SELECT count(*) FROM articles") { $0.int(0) }.first)
+                ?? 0)
+        NSApplication.shared.dockTile.badgeLabel =
+            totalUnread > 0 ? "\(totalUnread)" : nil
     }
 }
 
 extension String {
+    var sqlQuoted: String {
+        "'" + replacingOccurrences(of: "'", with: "''") + "'"
+    }
 }

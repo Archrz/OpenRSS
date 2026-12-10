@@ -118,7 +118,9 @@ final class Database {
     var changes: Int { Int(sqlite3_changes(handle)) }
 
     func execute(_ sql: String) throws {
-        guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else { throw failure() }
+        guard sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK else {
+            throw failure()
+        }
     }
 
     func run(_ sql: String, _ args: [Any?] = []) throws {

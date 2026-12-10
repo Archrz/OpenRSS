@@ -4,6 +4,8 @@ import Foundation
 @MainActor @Observable
 final class SettingsFile {
     var keepPerFeed: (get: () -> Int, set: (Int) -> Void)?
+    var savedSearches: (get: () -> [String], set: ([String]) -> Void)?
+
     let url: URL
     private let defaults: UserDefaults
     private var timer: Timer?
