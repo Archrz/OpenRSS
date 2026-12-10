@@ -588,6 +588,24 @@ final class FeatureSetTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(library.feeds.first).fullPage)
     }
 
+    func testSettingsFileListsEveryPreference() throws {
+        let url = URL(
+            fileURLWithPath: NSTemporaryDirectory() + UUID().uuidString
+                + ".json")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let file = SettingsFile(url: url, defaults: defaults)
+        file.keepPerFeed = (get: { 0 }, set: { _ in })
+        file.savedSearches = (get: { ["x"] }, set: { _ in })
+        let text = file.serialized()
+        for key in [
+            "theme", "compact_list", "show_summaries", "text_size",
+            "refresh_minutes", "mark_read_on_open",
+            "hidden_browser", "muted_words", "keep_per_feed", "sort_order",
+            "reader_font", "article_width", "saved_searches",
+        ] {
+            XCTAssertTrue(text.contains("\"\(key)\""), key)
+        }
+    }
 }
 import XCTest
 
