@@ -8,23 +8,54 @@ struct ContentView: View {
     @State private var showSidebar = true
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
-        } content: {
-            ArticleListView()
-                .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 560)
-        } detail: {
+        HStack(spacing: 0) {
+            if showSidebar {
+                SidebarView()
+                    .frame(width: sidebarWidth)
+                    .frame(maxHeight: .infinity)
+                ResizeHandle(width: $sidebarWidth, range: 150...300)
+            }
+            ArticleListView(leadingInset: showSidebar ? 0 : 72)
+                .frame(width: listWidth)
+                .frame(maxHeight: .infinity)
+            ResizeHandle(width: $listWidth, range: 240...520)
             ReaderView()
+                .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
         }
-        .task {
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .top)
+        .background(Style.surface)
+        .background(WindowConfigurator())
+        .onAppear {
+            settingsFile.savedSearches = (
+                get: { library.savedSearches },
+                set: { library.savedSearches = $0 }
+            )
+            settingsFile.start(
+                keepPerFeed: (
+                    get: { library.articleCap },
+                    set: { library.articleCap = $0 }
+                ))
+        }
+        .font(.ui())
+        .background {
+            Button("Toggle Sidebar") { showSidebar.toggle() }
+                .keyboardShortcut("\\", modifiers: .command)
+                .frame(width: 0, height: 0)
+                .opacity(0)
+        }
+        .task(id: refreshMinutes) {
+            await library.refreshAll()
+            guard refreshMinutes > 0 else { return }
             while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(refreshMinutes * 60))
                 await library.refreshAll()
-                try? await Task.sleep(for: .seconds(1800))
             }
         }
         .task(id: library.query) {
-            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(150)) } catch {
+                return
+            }
             library.search()
         }
     }
