@@ -7,14 +7,20 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
     private var text = ""
     private var fields: [String: String]?
 
-    func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
+    func parser(
+        _ parser: XMLParser, didStartElement name: String,
+        namespaceURI: String?,
+        qualifiedName: String?, attributes: [String: String]
+    ) {
         let tag = localName(name)
         path.append(tag)
         text = ""
         if tag == "item" || tag == "entry" {
             fields = [:]
         }
-        if tag == "link", fields != nil, let href = attributes["href"], [nil, "", "alternate"].contains(attributes["rel"]) {
+        if tag == "link", fields != nil, let href = attributes["href"],
+            [nil, "", "alternate"].contains(attributes["rel"])
+        {
             fields?["link"] = href
         }
     }
@@ -27,7 +33,10 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         text += String(decoding: CDATABlock, as: UTF8.self)
     }
 
-    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+    func parser(
+        _ parser: XMLParser, didEndElement name: String, namespaceURI: String?,
+        qualifiedName: String?
+    ) {
         let tag = localName(name)
         let parent = path.count >= 2 ? path[path.count - 2] : ""
         path.removeLast()
@@ -44,7 +53,9 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
             if !value.isEmpty, fields?[key] == nil {
                 fields?[key] = value
             }
-        } else if tag == "title", title.isEmpty, parent == "channel" || parent == "feed" {
+        } else if tag == "title", title.isEmpty,
+            parent == "channel" || parent == "feed"
+        {
             title = value
         }
     }
@@ -55,14 +66,19 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
 
     private func makeArticle(_ f: [String: String]) -> ParsedArticle {
         let rssAuthor = parseRSSAuthor(f["item/author"] ?? "")
-        let date = f["item/pubDate"] ?? f["item/date"] ?? f["entry/published"] ?? f["entry/updated"]
+        let date =
+            f["item/pubDate"] ?? f["item/date"] ?? f["entry/published"]
+            ?? f["entry/updated"]
         return ParsedArticle(
-            link: f["link"] ?? f["item/link"] ?? f["item/guid"] ?? f["entry/id"] ?? "",
+            link: f["link"] ?? f["item/link"] ?? f["item/guid"] ?? f["entry/id"]
+                ?? "",
             title: f["item/title"] ?? f["entry/title"] ?? "",
             author: f["item/creator"] ?? f["author/name"] ?? rssAuthor.name,
             authorEmail: f["author/email"] ?? rssAuthor.email,
             pubDate: date.flatMap(parseDate),
-            content: f["item/encoded"] ?? f["item/description"] ?? f["entry/content"] ?? f["entry/summary"] ?? ""
+            content: f["item/encoded"] ?? f["item/description"] ?? f[
+                "entry/content"] ?? f[
+                    "entry/summary"] ?? ""
         )
     }
 }
@@ -70,9 +86,12 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
 func parseRSSAuthor(_ raw: String) -> (name: String, email: String) {
     let raw = raw.trimmingCharacters(in: .whitespaces)
     let pattern = #"^([^\s()]+@[^\s()]+)\s*(?:\(([^)]*)\))?$"#
-    guard let match = raw.firstMatch(of: try! Regex(pattern)) else { return (raw, "") }
+    guard let match = raw.firstMatch(of: try! Regex(pattern)) else {
+        return (raw, "")
+    }
 
     let email = String(match.output[1].substring ?? "")
-    let name = String(match.output[2].substring ?? "").trimmingCharacters(in: .whitespaces)
+    let name = String(match.output[2].substring ?? "").trimmingCharacters(
+        in: .whitespaces)
     return (name.isEmpty ? email : name, email)
 }

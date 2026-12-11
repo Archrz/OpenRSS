@@ -4,7 +4,9 @@ enum JSONFeedParser {
     static func parse(_ data: Data) throws -> FetchResult {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let feed = try? decoder.decode(JSONFeed.self, from: data) else { throw FeedError.unrecognized }
+        guard let feed = try? decoder.decode(JSONFeed.self, from: data) else {
+            throw FeedError.unrecognized
+        }
 
         let articles = feed.items.map { item in
             ParsedArticle(
@@ -12,8 +14,10 @@ enum JSONFeedParser {
                 title: item.title ?? "",
                 author: item.authors?.first?.name ?? item.author?.name ?? "",
                 authorEmail: "",
-                pubDate: (item.datePublished ?? item.dateModified).flatMap(parseDate),
-                content: item.contentHtml ?? item.contentText ?? item.summary ?? ""
+                pubDate: (item.datePublished ?? item.dateModified).flatMap(
+                    parseDate),
+                content: item.contentHtml ?? item.contentText ?? item.summary
+                    ?? ""
             )
         }
         return FetchResult(title: feed.title ?? "", articles: articles)
