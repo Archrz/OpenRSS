@@ -4,7 +4,9 @@ enum PageCleaner {
     static var rules: WKContentRuleList?
 
     static func prepare() {
-        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "reader", encodedContentRuleList: ruleJSON) { list, _ in
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "reader", encodedContentRuleList: ruleJSON
+        ) { list, _ in
             rules = list
         }
     }

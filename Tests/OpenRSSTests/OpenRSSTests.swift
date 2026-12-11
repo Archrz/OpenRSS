@@ -4,6 +4,33 @@ import XCTest
 @testable import OpenRSS
 
 final class ExtractorTests: XCTestCase {
+    @MainActor
+    func testAdRulesCompileAndHideAdContainers() async throws {
+        let list = try await WKContentRuleListStore.default()
+            .compileContentRuleList(
+                forIdentifier: "test-reader",
+                encodedContentRuleList: PageCleaner.ruleJSON
+            )
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(try XCTUnwrap(list))
+        let web = WKWebView(
+            frame: NSRect(x: 0, y: 0, width: 800, height: 600),
+            configuration: configuration)
+        let window = NSWindow(
+            contentRect: web.frame, styleMask: [], backing: .buffered,
+            defer: false)
+        window.contentView = web
+        web.loadHTMLString(
+            #"<div class="advertisement" id="a">Buy</div><p id="b">Story</p>"#,
+            baseURL: nil)
+        try await Task.sleep(for: .seconds(1))
+
+        let script =
+            "getComputedStyle(document.getElementById('a')).display + '/' + getComputedStyle(document.getElementById('b')).display"
+        let display = try await web.evaluateJavaScript(script) as? String
+        XCTAssertEqual(display, "none/block")
+    }
+
     func testExtractorKeepsArticleAndDropsPageJunk() throws {
         let paragraph = String(
             repeating:
@@ -57,6 +84,13 @@ final class ExtractorTests: XCTestCase {
         XCTAssertFalse(result.contains("Advertisement"))
         XCTAssertFalse(result.contains("Subscribe"), result)
         XCTAssertFalse(result.contains("<script"))
+    }
+
+    func testExtractorGivesUpOnThinPages() {
+        XCTAssertNil(
+            ArticleExtractor.extract(
+                from: Data("<html><body><p>Too short.</p></body></html>".utf8))
+        )
     }
 
 }
@@ -648,7 +682,30 @@ final class ReaderFeatureTests: XCTestCase {
 }
 import XCTest
 
+@testable import OpenRSS
+
 final class SearchTests: XCTestCase {
+    func testKeywordsAndRanking() {
+        XCTAssertEqual(
+            keywords(in: #"android "zero day", a"#), ["android", "zero day"])
+        let row = { (id: Int64, text: String) in
+            (
+                article: Article(
+                    id: id, feedTitle: "", link: "", title: "", author: "",
+                    pubDate: nil,
+                    summary: "", read: false, starred: false), text: text
+            )
+        }
+        let ranked = rank(
+            [
+                row(1, "an android bug"), row(2, "android zero day exploit"),
+                row(3, "cooking"),
+            ],
+            keywords: ["android", "zero day"])
+        XCTAssertEqual(ranked.map(\.article.id), [2, 1])
+        XCTAssertEqual(ranked[0].matched, 2)
+    }
+
     func testFuzzyCommandMatching() {
         XCTAssertTrue(fuzzyMatches("mar rd", "Mark everything here as read"))
         XCTAssertTrue(fuzzyMatches("DARK", "Theme: dark"))
