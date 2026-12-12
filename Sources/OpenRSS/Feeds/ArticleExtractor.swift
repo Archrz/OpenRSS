@@ -203,6 +203,12 @@ extension ArticleExtractor {
     static let blockTags: Set<String> = [
         "div", "ul", "ol", "li", "p", "section", "table", "tr", "td", "figure",
     ]
+    static let accessPhrases = try! Regex(
+        #"preview view of this article|thank you for your patience|already a subscriber|want all of the times|checking your access"#
+    ).ignoresCase()
+    static let paywallPhrases = try! Regex(
+        #"må være abonnent|for å lese resten|resten av artikkelen|subscribe to (continue|read)|to continue reading|(sign|log) in to (continue|read)|subscribers only|subscriber-only"#
+    ).ignoresCase()
 }
 import Foundation
 
