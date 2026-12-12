@@ -93,6 +93,27 @@ final class ExtractorTests: XCTestCase {
         )
     }
 
+    func testTidyRemovesPageResidue() {
+        let html = """
+            <ul><li></li><li></li></ul><p>Intro paragraph that stays.</p>Dec 18, 2026, 11:04 PM UTC<img src="https://x.test/a.jpg?w=1" alt="Hero"><img src="https://x.test/a.jpg?w=2" alt="Hero">\
+            <a href="/authors/jay"><img src="https://x.test/jay.jpg" alt="Jay"></a><p>Body stays.</p><strong>Follow topics and authors</strong> from this story.\
+            <h2>Hosts</h2><h2>Feedback?</h2><p>Mail us.</p><a href="/deal"></a><img src="https://x.test/promo.jpg" alt="p">Promo caption<p>[ <a href="/c">0 comments</a> ]</p>\
+            <img src="https://x.test/b.png" alt="Add as a preferred source on Google"><hr><h2>Most Popular</h2><ol><li>Other story</li></ol>
+            """
+        let result = ArticleTidy.clean(html + String(repeating: " ", count: 0))
+        XCTAssertTrue(result.contains("Intro paragraph that stays."))
+        XCTAssertTrue(result.contains("Body stays."))
+        XCTAssertTrue(result.contains("Mail us."))
+        XCTAssertEqual(result.components(separatedBy: "a.jpg").count, 2)
+        for gone in [
+            "<li></li>", "Dec 18", "jay.jpg", "Follow topics", "Hosts",
+            "promo.jpg", "comments", "preferred source", "Most Popular",
+            "Other story",
+        ] {
+            XCTAssertFalse(result.contains(gone), gone)
+        }
+    }
+
 }
 import XCTest
 

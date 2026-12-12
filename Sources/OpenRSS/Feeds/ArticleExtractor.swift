@@ -1,54 +1,30 @@
 import Foundation
 
 enum ArticleExtractor {
-    static let minimumLength = 300
-
-    private static let browserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
-    private static let containerTags: Set<String> = ["article", "main", "div", "section", "body"]
-    private static let droppedTags: Set<String> = [
-        "script", "style", "form", "iframe", "noscript", "button", "svg", "select", "input", "dialog",
-        "template", "video", "audio", "object", "embed",
-    ]
-    private static let structuralTags: Set<String> = ["nav", "aside", "header", "footer"]
-    private static let keptTags: Set<String> = ["article", "main", "body", "html"]
-    private static let noiseWords: Set<String> = [
-        "ad", "ads", "advert", "advertisement", "sponsored", "promo", "newsletter", "related", "share", "social",
-        "comments", "comment", "subscribe", "outbrain", "taboola", "cookie", "consent", "gdpr", "popup", "modal",
-    ]
-    private static let allowedTags: Set<String> = [
-        "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "em", "strong",
-        "b", "i", "a", "img", "figure", "figcaption", "br", "hr", "table", "thead", "tbody", "tr", "th", "td",
-        "sup", "sub",
-    ]
-    private static let voidTags: Set<String> = ["br", "hr", "img"]
-    private static let junkPhrases = try! Regex(
-        #"please subscribe|subscribe to my|follow me on|sign in to your|you can reach out to|keep up with|add to favorites|get more [^.]{0,80}(google feed|newsletter|stories)"#
-    ).ignoresCase()
-    private static let boilerplate = try! Regex(
-        #"^(advertisement|sponsored|promoted|story continues|subscribe\b|sign up (for|to)|join (our|the) (newsletter|community)|join [\d,+]+|follow us|free daily newsletter|get our newsletter|read (more|next):?|related (articles|stories|posts|reading)\b)"#
-    ).ignoresCase()
-
-    static func fetch(_ link: String, title: String? = nil) async -> String? {
-        guard let url = URL(string: link), ["http", "https"].contains(url.scheme) else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 20)
-        request.setValue(browserAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return extract(from: data, title: title)
-    }
-
     static func extract(from data: Data, title: String? = nil) -> String? {
-        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
-        guard let document = try? XMLDocument(xmlString: normalize(text), options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever]),
-              let root = document.rootElement() else { return nil }
+        let text =
+            String(data: data, encoding: .utf8) ?? String(
+                data: data, encoding: .isoLatin1) ?? ""
+        guard
+            let document = try? XMLDocument(
+                xmlString: normalize(text),
+                options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever]),
+            let root = document.rootElement()
+        else { return nil }
 
-        if let title { markPath(toHeadingMatching: title, in: root) }
+        if let title {
+            markPath(toHeadingMatching: title, in: root)
+            dropLaterArticles(after: title, in: root)
+        }
         prune(root, title: title)
-        var scores: [(element: XMLElement, score: Int)] = []
+        var scores: [Scored] = []
         _ = score(root, into: &scores)
-        guard let container = bestContainer(in: scoresInsideArticle(scores)) else { return nil }
-        var seen = Set<String>()
-        return (container.children ?? []).map { serialize($0, seen: &seen) }.joined()
+        guard let container = bestContainer(in: scoresInsideArticle(scores))
+        else { return nil }
+        var state = SerializeState()
+        return ArticleTidy.clean(
+            (container.children ?? []).map { serialize($0, state: &state) }
+                .joined())
     }
 
     private static func normalize(_ html: String) -> String {
