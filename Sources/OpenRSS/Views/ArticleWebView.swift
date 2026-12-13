@@ -9,6 +9,8 @@ struct ArticleWebView: NSViewRepresentable {
         .textSize
     @AppStorage(Prefs.readerFontKey) private var readerFont = Prefs.Default
         .readerFont
+    @AppStorage(Prefs.readerWidth) private var readerWidth = Prefs.Default
+        .readerWidth
     @Environment(\.colorScheme) private var scheme
 
     private var dark: Bool { scheme == .dark }
