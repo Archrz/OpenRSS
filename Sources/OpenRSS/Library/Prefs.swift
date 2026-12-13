@@ -13,6 +13,7 @@ enum Prefs {
     static let mutedWordsKey = "mutedWords"
     static let sortOrderKey = "sortOrder"
     static let readerFontKey = "readerFont"
+    static let readerWidth = "articleWidth"
     static let sortOrders = ["newest", "oldest"]
     static let readerFonts = ["sans", "serif", "mono"]
 

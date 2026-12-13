@@ -36,6 +36,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.refreshMinutes) var refreshMinutes = Prefs.Default
         .refreshMinutes
     @AppStorage(Prefs.readerTextSize) var textSize = Prefs.Default.textSize
+    @AppStorage(Prefs.readerWidth) var readerWidth = Prefs.Default.readerWidth
     @AppStorage(Prefs.markReadOnOpenKey) var markReadOnOpen = Prefs.Default
         .markReadOnOpen
     @AppStorage(Prefs.browserFallbackKey) var browserFallback = Prefs.Default

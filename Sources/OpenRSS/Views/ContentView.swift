@@ -6,6 +6,8 @@ struct ContentView: View {
         .refreshMinutes
     @Environment(SettingsFile.self) private var settingsFile
     @State private var showSidebar = true
+    @AppStorage("sidebarWidth") private var sidebarWidth = 180.0
+    @AppStorage("listWidth") private var listWidth = 300.0
 
     var body: some View {
         HStack(spacing: 0) {
