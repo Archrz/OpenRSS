@@ -114,6 +114,24 @@ final class ExtractorTests: XCTestCase {
         }
     }
 
+    func testExtractorIgnoresPostsLoadedBelowTheArticle() throws {
+        let filler = String(
+            repeating: "A real sentence about the story goes here. ", count: 8)
+        let more = String(
+            repeating: "Different words from the next post live here instead. ",
+            count: 30)
+        let html = """
+            <html><body><div id="page"><div class="post"><h1>The Chosen Story Title</h1>\
+            <div class="body"><p>\(filler)</p><p>\(filler)</p></div></div>\
+            <div class="more"><div class="post"><h1>Another Post Headline That Follows</h1>\
+            <p>\(more)</p><p>\(more)</p></div></div></div></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("real sentence"))
+        XCTAssertFalse(result.contains("Different words"))
+    }
 }
 import XCTest
 
