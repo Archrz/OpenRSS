@@ -105,18 +105,11 @@ extension ArticleExtractor {
 import Foundation
 
 extension ArticleExtractor {
-            }
-            return false
-        }
-    }
-
-    private static func tag(_ element: XMLElement) -> String {
-        (element.attribute(forName: "data-tag")?.stringValue ?? element.name ?? "").lowercased()
-    }
-
-    private static func prune(_ element: XMLElement, title: String?) {
+    static func prune(_ element: XMLElement, title: String?) {
         for index in stride(from: element.childCount - 1, through: 0, by: -1) {
-            guard let child = element.child(at: index) as? XMLElement else { continue }
+            guard let child = element.child(at: index) as? XMLElement else {
+                continue
+            }
             if isNoise(child) || isTitleHeading(child, title: title) {
                 element.removeChild(at: index)
             } else {
@@ -215,6 +208,8 @@ import Foundation
 extension ArticleExtractor {
     typealias Scored = (element: XMLElement, score: Int)
 
+    static func paragraphLength(_ element: XMLElement) -> Int {
+        var scores: [Scored] = []
         return score(element, into: &scores)
     }
 
@@ -235,13 +230,38 @@ extension ArticleExtractor {
         return total
     }
 
-    private static func bestContainer(in scores: [(element: XMLElement, score: Int)]) -> XMLElement? {
-        let containers = scores.filter { containerTags.contains(tag($0.element)) }
-        guard let top = containers.map(\.score).max(), top >= minimumLength else { return nil }
+    static func scoresInsideArticle(_ scores: [Scored]) -> [Scored] {
+        let marked = scores.filter {
+            $0.element.attribute(forName: "data-title-path") != nil
+                && $0.score >= minimumLength
+        }
+        guard
+            let anchor = marked.max(by: { $0.element.level < $1.element.level }
+            )?.element
+        else {
+            return scores
+        }
+
+        return scores.filter { entry in
+            sequence(first: entry.element as XMLNode, next: \.parent).contains {
+                $0 === anchor
+            }
+        }
+    }
+
+    static func bestContainer(in scores: [Scored]) -> XMLElement? {
+        let containers = scores.filter {
+            containerTags.contains(tag($0.element))
+        }
+        guard let top = containers.map(\.score).max(), top >= minimumLength
+        else { return nil }
 
         let strong = containers.filter { Double($0.score) >= Double(top) * 0.8 }
         let articles = strong.filter { tag($0.element) == "article" }
-        return (articles.isEmpty ? strong : articles).max { $0.element.level < $1.element.level }?.element
+        return (articles.isEmpty ? strong : articles).max {
+            $0.element.level < $1.element.level
+        }?.element
+    }
 }
 import Foundation
 
@@ -295,10 +315,56 @@ extension ArticleExtractor {
         let lowered = value.lowercased()
         return ["javascript:", "data:", "vbscript:"].contains { lowered.hasPrefix($0) } ? nil : value
 }
+import Foundation
+
+extension ArticleExtractor {
+    static func markPath(
+        toHeadingMatching title: String, in root: XMLElement
+    ) {
+        let wanted = letters(title)
+        guard !wanted.isEmpty,
+            let headings = try? root.nodes(forXPath: "//h1 | //h2"),
+            let heading = headings.first(where: {
+                letters($0.stringValue ?? "") == wanted
+            })
+        else { return }
+
+        for case let element as XMLElement in sequence(
+            first: heading.parent, next: { $0?.parent }
+        ).compactMap({ $0 }) {
+            if let mark = XMLNode.attribute(
+                withName: "data-title-path", stringValue: "1") as? XMLNode
+            {
+                element.addAttribute(mark)
+            }
+        }
     }
 
-    private static func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+    static func dropLaterArticles(after title: String, in root: XMLElement) {
+        let wanted = letters(title)
+        guard
+            let headings = (try? root.nodes(forXPath: "//h1"))?.compactMap({
+                $0 as? XMLElement
+            }),
+            let own = headings.firstIndex(where: {
+                letters($0.stringValue ?? "") == wanted
+            })
+        else { return }
+        for later in headings[(own + 1)...]
+        where letters(later.stringValue ?? "").count > 15 {
+            var top: XMLNode = later
+            while let parent = top.parent as? XMLElement,
+                parent.attribute(forName: "data-title-path") == nil
+            {
+                top = parent
+                if paragraphLength(parent) >= minimumLength { break }
+            }
+            top.detach()
+        }
+    }
+
+    static func isTitleHeading(_ element: XMLElement, title: String?) -> Bool {
+        guard let title, tag(element) == "h1" else { return false }
+        return letters(element.stringValue ?? "") == letters(title)
     }
 }
