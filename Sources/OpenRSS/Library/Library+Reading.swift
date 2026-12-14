@@ -9,12 +9,19 @@ extension Library {
         ) { (Article(row: $0), $0.text(9)) }.first
     }
 
+    private func update(_ id: Int64, _ change: (inout Article) -> Void) {
+        if let index = articles.firstIndex(where: { $0.id == id }) {
+            change(&articles[index])
+        }
+        if let index = results.firstIndex(where: { $0.article.id == id }) {
+            change(&results[index].article)
+        }
     }
 
     func setRead(_ id: Int64, _ read: Bool) {
-        try? db.run("UPDATE articles SET read = ? WHERE id = ?", [read ? 1 : 0, id])
-        if let index = articles.firstIndex(where: { $0.id == id }) { articles[index].read = read }
-        if let index = results.firstIndex(where: { $0.article.id == id }) { results[index].article.read = read }
+        try? db.run(
+            "UPDATE articles SET read = ? WHERE id = ?", [read ? 1 : 0, id])
+        update(id) { $0.read = read }
         loadCounts()
     }
 

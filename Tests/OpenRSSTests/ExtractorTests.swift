@@ -1,0 +1,135 @@
+import WebKit
+import XCTest
+
+@testable import OpenRSS
+
+final class ExtractorTests: XCTestCase {
+    @MainActor
+    func testAdRulesCompileAndHideAdContainers() async throws {
+        let list = try await WKContentRuleListStore.default()
+            .compileContentRuleList(
+                forIdentifier: "test-reader",
+                encodedContentRuleList: PageCleaner.ruleJSON
+            )
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(try XCTUnwrap(list))
+        let web = WKWebView(
+            frame: NSRect(x: 0, y: 0, width: 800, height: 600),
+            configuration: configuration)
+        let window = NSWindow(
+            contentRect: web.frame, styleMask: [], backing: .buffered,
+            defer: false)
+        window.contentView = web
+        web.loadHTMLString(
+            #"<div class="advertisement" id="a">Buy</div><p id="b">Story</p>"#,
+            baseURL: nil)
+        try await Task.sleep(for: .seconds(1))
+
+        let script =
+            "getComputedStyle(document.getElementById('a')).display + '/' + getComputedStyle(document.getElementById('b')).display"
+        let display = try await web.evaluateJavaScript(script) as? String
+        XCTAssertEqual(display, "none/block")
+    }
+
+    func testExtractorKeepsArticleAndDropsPageJunk() throws {
+        let paragraph = String(
+            repeating:
+                "A real sentence about the story that goes on for a while. ",
+            count: 8)
+        let html = """
+            <html><head><script>window.cookieBanner()</script></head><body>
+            <nav><a href="/">Home</a> Subscribe to our nav menu</nav>
+            <div id="cmp-overlay" class="cookie-consent">Consent to Cookies and Data Processing <button>Accept all</button></div>
+            <div class="page"><div class="entry">
+              <h1>The Real Title</h1>
+              <p>\(paragraph)</p>
+              <div class="author-box"><p>By Dipan Saha, a writer at the site. Sign in to your MakeUseOf account</p></div>
+              <p>Keep up with SlashGear: follow us everywhere.</p>
+              <p>Published Dec 18, 2026, 3:00 PM EST</p>
+              <div class="with-excerpt"><p>Parth is a technology writer at the site, where he has published over 800 articles.</p></div>
+              <div class="UnifiedProductCard-abc"><h3>Pixel 11 Pro XL</h3><a class="BaseButton product-offer__buy-button"><span><p>Shop at</p><p>Verizon</p></span></a></div>
+              <div class="ecom-root" data-widget-type="deal"><div class="hawk-deal-widget-main"><div class="hawk-deal-widget-image-container"><a href="/x"><img src="https://img.test/norton.png" alt="Norton"></a></div></div></div>
+              <div class="widget"><ul><li><a href="/job1">Senior engineer wanted at Acme</a></li><li><a href="/job2">Another job listing here</a></li></ul></div>
+              <div class="ad-slot">Advertisement: buy things</div>
+              <p>\(paragraph)</p>
+              <img data-src="https://img.test/photo.jpg" alt="Photo">
+              <img src="https://track.test/p.gif" width="1" height="1">
+              <p>\(paragraph) <a href="javascript:alert(1)">bad</a> <a href="https://ok.test/x">good</a></p>
+              <p>You must be a subscriber to continue reading this article.</p>
+              <p>\(paragraph) TEXT-AFTER-PAYWALL</p>
+            </div></div>
+            <aside><p>\(paragraph)</p></aside>
+            </body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Real Title"))
+        XCTAssertTrue(result.contains("A real sentence about the story"))
+        XCTAssertFalse(result.contains("The Real Title"))
+        XCTAssertFalse(result.contains("Sign in to your"))
+        XCTAssertFalse(result.contains("Keep up with"))
+        XCTAssertFalse(result.contains("Senior engineer"))
+        XCTAssertFalse(result.contains("Shop at"))
+        XCTAssertFalse(result.contains("norton.png"))
+        XCTAssertFalse(result.contains("Pixel 11 Pro XL"))
+        XCTAssertFalse(result.contains("Published Dec"))
+        XCTAssertFalse(result.contains("technology writer"))
+        XCTAssertFalse(result.contains("TEXT-AFTER-PAYWALL"))
+        XCTAssertFalse(result.contains("subscriber to continue"))
+        XCTAssertTrue(result.contains(#"src="https://img.test/photo.jpg""#))
+        XCTAssertTrue(result.contains(#"href="https://ok.test/x""#))
+        XCTAssertFalse(result.contains("javascript:"))
+        XCTAssertFalse(result.contains("track.test"))
+        XCTAssertFalse(result.contains("Consent"))
+        XCTAssertFalse(result.contains("Advertisement"))
+        XCTAssertFalse(result.contains("Subscribe"), result)
+        XCTAssertFalse(result.contains("<script"))
+    }
+
+    func testExtractorGivesUpOnThinPages() {
+        XCTAssertNil(
+            ArticleExtractor.extract(
+                from: Data("<html><body><p>Too short.</p></body></html>".utf8))
+        )
+    }
+
+    func testTidyRemovesPageResidue() {
+        let html = """
+            <ul><li></li><li></li></ul><p>Intro paragraph that stays.</p>Dec 18, 2026, 11:04 PM UTC<img src="https://x.test/a.jpg?w=1" alt="Hero"><img src="https://x.test/a.jpg?w=2" alt="Hero">\
+            <a href="/authors/jay"><img src="https://x.test/jay.jpg" alt="Jay"></a><p>Body stays.</p><strong>Follow topics and authors</strong> from this story.\
+            <h2>Hosts</h2><h2>Feedback?</h2><p>Mail us.</p><a href="/deal"></a><img src="https://x.test/promo.jpg" alt="p">Promo caption<p>[ <a href="/c">0 comments</a> ]</p>\
+            <img src="https://x.test/b.png" alt="Add as a preferred source on Google"><hr><h2>Most Popular</h2><ol><li>Other story</li></ol>
+            """
+        let result = ArticleTidy.clean(html + String(repeating: " ", count: 0))
+        XCTAssertTrue(result.contains("Intro paragraph that stays."))
+        XCTAssertTrue(result.contains("Body stays."))
+        XCTAssertTrue(result.contains("Mail us."))
+        XCTAssertEqual(result.components(separatedBy: "a.jpg").count, 2)
+        for gone in [
+            "<li></li>", "Dec 18", "jay.jpg", "Follow topics", "Hosts",
+            "promo.jpg", "comments", "preferred source", "Most Popular",
+            "Other story",
+        ] {
+            XCTAssertFalse(result.contains(gone), gone)
+        }
+    }
+
+    func testExtractorIgnoresPostsLoadedBelowTheArticle() throws {
+        let filler = String(
+            repeating: "A real sentence about the story goes here. ", count: 8)
+        let more = String(
+            repeating: "Different words from the next post live here instead. ",
+            count: 30)
+        let html = """
+            <html><body><div id="page"><div class="post"><h1>The Chosen Story Title</h1>\
+            <div class="body"><p>\(filler)</p><p>\(filler)</p></div></div>\
+            <div class="more"><div class="post"><h1>Another Post Headline That Follows</h1>\
+            <p>\(more)</p><p>\(more)</p></div></div></div></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("real sentence"))
+        XCTAssertFalse(result.contains("Different words"))
+    }
+}
