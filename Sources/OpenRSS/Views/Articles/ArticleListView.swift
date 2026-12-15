@@ -121,35 +121,23 @@ struct ArticleListView: View {
         ForEach(articles) { article in
             ArticleRow(article: article, badge: library.matchBadges[article.id])
                 .contextMenu {
-                    Button(article.read ? "Mark as Unread" : "Mark as Read") { library.setRead(article.id, !article.read) }
-                    Button("Open in Browser") {
-                        if let url = URL(string: article.link) { NSWorkspace.shared.open(url) }
+                    Button(article.read ? "Mark as Unread" : "Mark as Read") {
+                        library.setRead(article.id, !article.read)
                     }
-                    Button("Copy Link") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(article.link, forType: .string)
+                    Button(article.starred ? "Remove Star" : "Star") {
+                        library.setStarred(article.id, !article.starred)
                     }
+                    Divider()
+                    Button("Mark Above as Read") {
+                        library.markAbove(article.id)
+                    }
+                    Button("Mark Below as Read") {
+                        library.markBelow(article.id)
+                    }
+                    Divider()
+                    Button("Open in Browser", action: article.openInBrowser)
+                    Button("Copy Link", action: article.copyLink)
                 }
-        }
-    }
-
-    private var sections: [(title: String, articles: [Article])] {
-        let calendar = Calendar.current
-        let groups = Dictionary(grouping: library.visibleArticles) { article in
-            article.pubDate.map { calendar.startOfDay(for: $0) } ?? Date.distantPast
-        }
-        return groups.keys.sorted(by: >).map { day in
-            let title: String
-            if day == .distantPast {
-                title = "Undated"
-            } else if calendar.isDateInToday(day) {
-                title = "Today"
-            } else if calendar.isDateInYesterday(day) {
-                title = "Yesterday"
-            } else {
-                title = day.formatted(.dateTime.weekday(.wide).month(.wide).day())
-            }
-            return (title, groups[day] ?? [])
         }
     }
 
