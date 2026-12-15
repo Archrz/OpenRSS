@@ -93,6 +93,39 @@ final class ExtractorTests: XCTestCase {
         )
     }
 
+    func testFeedTextGetsTheSameCleanupAsExtractedPages() {
+        let verge =
+            "<p>Body text of the story.</p><p><strong>Follow topics and authors</strong> from this story.</p><ul><li></li><li></li></ul><h2>Most Popular</h2><ol><li>Other story</li></ol>"
+        let cleaned = ArticleTidy.forReader(verge)
+        XCTAssertTrue(cleaned.contains("Body text"))
+        XCTAssertFalse(cleaned.contains("Follow topics"))
+        XCTAssertFalse(cleaned.contains("Most Popular"))
+        let macrumors =
+            "<p>Story.</p><br/>This article, &quot;<a href=\"https://x.test\">Title</a>&quot; first appeared on <a href=\"https://m.test\">MacRumors.com</a><br/><br/><a href=\"https://f.test\">Discuss this article</a> in our forums<br/><br/>"
+        XCTAssertEqual(
+            ArticleTidy.forReader(macrumors).trimmingCharacters(
+                in: .whitespacesAndNewlines), "<p>Story.</p>")
+        let wordpress =
+            "<p>Story.</p>\n<p>The post <a href=\"https://x.test\">Title</a> appeared first on <a href=\"https://p.test\">Phandroid</a>.</p>"
+        XCTAssertEqual(
+            ArticleTidy.forReader(wordpress).trimmingCharacters(
+                in: .whitespacesAndNewlines), "<p>Story.</p>")
+    }
+
+    func testImagePlaceholderStylesAndEmptyFiguresAreRemoved() {
+        let styled =
+            "<p class=\"vanilla-image-block\" style=\"padding-top:100.00%;\"><img src=\"a.png\" style='x:y'></p>"
+        XCTAssertEqual(
+            ArticleTidy.stripInlineStyles(styled),
+            "<p class=\"vanilla-image-block\"><img src=\"a.png\"></p>")
+        let cleaned = ArticleTidy.clean(
+            "<figure><figcaption>(Image credit: Future)</figcaption></figure> Join the conversation\n<p>Body text</p><figure><img src=\"a.png\"><figcaption>Kept</figcaption></figure>"
+        )
+        XCTAssertFalse(cleaned.contains("Image credit"))
+        XCTAssertFalse(cleaned.contains("Join the conversation"))
+        XCTAssertTrue(cleaned.contains("Kept"))
+    }
+
     func testTidyRemovesPageResidue() {
         let html = """
             <ul><li></li><li></li></ul><p>Intro paragraph that stays.</p>Dec 18, 2026, 11:04 PM UTC<img src="https://x.test/a.jpg?w=1" alt="Hero"><img src="https://x.test/a.jpg?w=2" alt="Hero">\

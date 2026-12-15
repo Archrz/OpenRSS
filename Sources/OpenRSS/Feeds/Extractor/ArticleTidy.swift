@@ -28,6 +28,27 @@ enum ArticleTidy {
     private static let tailHeading = try! Regex(
         #"<h[1-6]\b[^>]*>\s*(most popular|trending|related[^<]*|more from[^<]*|recommended[^<]*|you may also like|read more|latest (news|stories)|popular (posts|stories))\s*</h[1-6]>"#
     ).ignoresCase()
+    private static let image = #/<img\b[^>]*>/#
+    private static let imagelessFigure =
+        #"<figure\b[^>]*>(?:(?!<img|<picture|<video|<iframe|<audio)[\s\S])*?</figure>"#
+    private static let inlineStyle = #"\s+style\s*=\s*("[^"]*"|'[^']*')"#
+
+    static func forReader(_ html: String) -> String {
+        var result = clean(stripInlineStyles(html))
+        for pattern in feedFooters {
+            result = result.replacingOccurrences(
+                of: pattern, with: "", options: .regularExpression)
+        }
+        return result.replacingOccurrences(
+            of: imageRun, with: "<div class=\"gallery\">$0</div>",
+            options: .regularExpression)
+    }
+
+    static func stripInlineStyles(_ html: String) -> String {
+        html.replacingOccurrences(
+            of: inlineStyle, with: "", options: .regularExpression)
+    }
+
     static func clean(_ html: String) -> String {
         var result = html
         for pattern in [

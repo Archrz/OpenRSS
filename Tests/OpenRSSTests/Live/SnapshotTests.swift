@@ -73,4 +73,15 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    func testSnapshotStoredHTML() async throws {
+        guard let file = ProcessInfo.processInfo.environment["SNAP_STORED"],
+            let out = ProcessInfo.processInfo.environment["SNAP_DIR"]
+        else { throw XCTSkip("set SNAP_STORED and SNAP_DIR") }
+        let html = try String(contentsOfFile: file, encoding: .utf8)
+        try await snapshot(
+            page(title: "raw", body: html), to: "\(out)/stored-raw.png")
+        try await snapshot(
+            page(title: "stripped", body: ArticleTidy.forReader(html)),
+            to: "\(out)/stored-stripped.png")
+    }
 }
