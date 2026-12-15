@@ -49,6 +49,42 @@ struct ArticleWebView: NSViewRepresentable {
         }
     }
 
+    private var page: String {
+        let byline = [
+            article.feedTitle, article.author,
+            article.pubDate?.formatted(date: .long, time: .omitted),
+            readingTime,
+        ]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+        let body =
+            html.isEmpty
+            ? "<p class=\"meta\">No preview available. Use Open in Browser to read this one.</p>"
+            : ArticleTidy.forReader(html)
+        return """
+            <!doctype html><meta charset="utf-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; media-src https: http:; style-src 'unsafe-inline'">
+            <style>
+            :root { color-scheme: \(dark ? "dark" : "light") }
+            body { background: \(Style.css(dark ? Style.surfaceDark : Style.surfaceLight)); color: \(dark ? "#e8e8ea" : "#1d1d1f"); font-size: \(textSize)px; font-family: \(fontFamily); line-height: 1.7; max-width: \(readerWidth > 0 ? "\(readerWidth)px" : "none"); margin: 32px auto; padding: 0 24px 48px }
+            h1 { font-size: 1.6em; line-height: 1.25; margin: 0 0 8px }
+            .meta { color: \(dark ? "#98989d" : "#6e6e73"); font-size: 0.85em; margin: 0 0 32px }
+            a { color: \(dark ? "#6cb6ff" : "#0066cc") }
+            img { max-width: 100%; max-height: 70vh; width: auto; height: auto; object-fit: contain; border-radius: 8px }
+            audio { width: 100%; margin: 16px 0 }
+            figure { margin: 24px 0 }
+            .gallery { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 16px 0 }
+            .gallery img, .gallery figure { flex: 1 1 220px; min-width: 0 }
+            .gallery figure { margin: 0 }
+            figcaption { display: block; color: \(dark ? "#98989d" : "#6e6e73"); font-size: 0.85em }
+            pre { overflow-x: auto; padding: 16px; background: \(dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)"); border-radius: 8px }
+            table { border-collapse: collapse }
+            td, th { border: 1px solid \(dark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.15)"); padding: 8px }
+            </style>
+            <h1>\(article.title.htmlEscaped)</h1>
+            <p class="meta">\(byline.joined(separator: " · ").htmlEscaped)</p>
+            \(body)
+            """
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
