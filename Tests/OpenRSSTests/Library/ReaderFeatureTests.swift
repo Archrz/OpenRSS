@@ -12,6 +12,21 @@ final class ReaderFeatureTests: XCTestCase {
         )
     }
 
+    func testCleanLinkDropsTrackingOnly() {
+        func link(_ url: String) -> String {
+            Article(
+                id: 1, feedTitle: "", link: url, title: "", author: "",
+                pubDate: nil, summary: "", read: false, starred: false
+            ).cleanLink
+        }
+        XCTAssertEqual(
+            link("https://x.test/a?utm_source=rss&id=7&fbclid=z#top"),
+            "https://x.test/a?id=7")
+        XCTAssertEqual(
+            link("https://x.test/a/?utm_medium=feed"), "https://x.test/a/")
+        XCTAssertEqual(link("https://x.test/a"), "https://x.test/a")
+    }
+
     func testAboveBelow() {
         XCTAssertEqual(idsAbove([1, 2, 3, 4], of: 3), [1, 2])
         XCTAssertEqual(idsBelow([1, 2, 3, 4], of: 3), [4])
