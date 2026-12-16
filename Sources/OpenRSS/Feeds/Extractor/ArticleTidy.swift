@@ -33,6 +33,14 @@ enum ArticleTidy {
         #"<figure\b[^>]*>(?:(?!<img|<picture|<video|<iframe|<audio)[\s\S])*?</figure>"#
     private static let inlineStyle = #"\s+style\s*=\s*("[^"]*"|'[^']*')"#
 
+    private static let imageRun =
+        #"((<figure>\s*<img\b[^>]*>\s*</figure>|<img\b[^>]*>)\s*){2,}"#
+
+    private static let feedFooters = [
+        #"(<br\s*/?>\s*)*This article, &quot;[\s\S]*?Discuss this article</a>\s*in our forums\s*(<br\s*/?>\s*)*$"#,
+        #"<p[^>]*>(?:(?!</p>)[\s\S])*?(appeared first on|first appeared on|blev først udgivet på|ble først publisert på)(?:(?!</p>)[\s\S])*</p>\s*$"#,
+    ]
+
     static func forReader(_ html: String) -> String {
         var result = clean(stripInlineStyles(html))
         for pattern in feedFooters {

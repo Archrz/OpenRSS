@@ -2,6 +2,8 @@ import Foundation
 
 extension ArticleExtractor {
     static let minimumLength = 300
+    static let version = 2
+
     static let browserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
     static let containerTags: Set<String> = [
@@ -37,10 +39,19 @@ extension ArticleExtractor {
     static let blockTags: Set<String> = [
         "div", "ul", "ol", "li", "p", "section", "table", "tr", "td", "figure",
     ]
+    static let junkPhrases = try! Regex(
+        #"please subscribe|unlimited access to|subscribe to my|follow me on|sign in to your|you can reach out to|keep up with|add to favorites|get more [^.]{0,80}(google feed|newsletter|stories)|mystery gifts available|income earning auto affiliate|worth checking out on amazon|serving tech enthusiasts for over|add us as a preferred source|exclusive subscriber content|expand collapse|endorsed nor approved by future|we test and review vpn services|see full bio$"#
+    ).ignoresCase()
     static let accessPhrases = try! Regex(
         #"preview view of this article|thank you for your patience|already a subscriber|want all of the times|checking your access"#
     ).ignoresCase()
     static let paywallPhrases = try! Regex(
         #"må være abonnent|for å lese resten|resten av artikkelen|subscribe to (continue|read)|to continue reading|(sign|log) in to (continue|read)|subscribers only|subscriber-only"#
+    ).ignoresCase()
+    static let authorBio = try! Regex(
+        #"\b(is|was) (an?|the) [^.]{0,60}\b(writer|reporter|editor|journalist|columnist|contributor|correspondent)\b|\b(has|have) (been )?(reporting|writing|published over|covered)\b|\bI cover\b"#
+    ).ignoresCase()
+    static let boilerplate = try! Regex(
+        #"^(if you buy something from a link|we may (earn|receive) a commission|as an amazon associate)|^(published|updated|posted)\b[^.]{0,60}\b20\d\d|^(advertisement|sponsored|promoted|story continues|subscribe\b|sign up (for|to)|join (our|the) (newsletter|community)|join [\d,+]+|follow us|free daily newsletter|get our newsletter|read (more|next):?|related (articles|stories|posts|reading)\b|like this:|← back)"#
     ).ignoresCase()
 }

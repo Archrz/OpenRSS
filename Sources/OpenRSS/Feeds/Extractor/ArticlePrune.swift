@@ -14,24 +14,47 @@ extension ArticleExtractor {
         }
     }
 
-    private static func isTitleHeading(_ element: XMLElement, title: String?) -> Bool {
-        guard let title, tag(element) == "h1" else { return false }
-        return letters(element.stringValue ?? "") == letters(title)
-    }
-
     private static func isNoise(_ element: XMLElement) -> Bool {
         let tag = tag(element)
         if droppedTags.contains(tag) { return true }
         if keptTags.contains(tag) { return false }
-        if structuralTags.contains(tag) { return paragraphLength(element) < 1200 }
+        if structuralTags.contains(tag) {
+            return paragraphLength(element) < 1200
+        }
 
-        let label = (element.attribute(forName: "class")?.stringValue ?? "") + " " + (element.attribute(forName: "id")?.stringValue ?? "")
-        let words = Set(label.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
-        if !words.isDisjoint(with: noiseWords) && paragraphLength(element) < 1200 { return true }
+        let label =
+            ((element.attribute(forName: "class")?.stringValue ?? "") + " "
+            + (element.attribute(forName: "id")?.stringValue ?? ""))
+            .lowercased()
+        let words = Set(
+            label.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let labelled =
+            !words.isDisjoint(with: noiseWords)
+            || (noiseFragments.contains(where: label.contains)
+                && !label.contains("hyperlink"))
+        if labelled && paragraphLength(element) < 1200 { return true }
 
-        let text = (element.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.count <= 400, text.prefixMatch(of: boilerplate) != nil { return true }
-        return text.count <= 1000 && text.firstMatch(of: junkPhrases) != nil
+        let text = element.trimmedText
+        if element.attribute(forName: "data-nosnippet") != nil,
+            text.count <= 1500
+        {
+            return true
+        }
+        if text.count <= 400, text.prefixMatch(of: boilerplate) != nil {
+            return true
+        }
+        if blockTags.contains(tag), text.count > 20, linkDensity(element) > 0.6,
+            paragraphLength(element) < 300
+        {
+            return true
+        }
+        if text.count <= 1000, text.firstMatch(of: junkPhrases) != nil {
+            return true
+        }
+        if text.count <= 300, text.firstMatch(of: accessPhrases) != nil {
+            return true
+        }
+        return text.count <= 1200 && text.firstMatch(of: authorBio) != nil
     }
 
     private static func linkDensity(_ element: XMLElement) -> Double {

@@ -112,6 +112,42 @@ final class ExtractorTests: XCTestCase {
                 in: .whitespacesAndNewlines), "<p>Story.</p>")
     }
 
+    func testSiteBoilerplateBlocksAreDropped() throws {
+        let filler = String(
+            repeating:
+                "A real sentence about the story, long enough to count. ",
+            count: 6)
+        let html = """
+            <html><body><article><h1>Story</h1><p>\(filler)</p><p>\(filler)</p><p>\(filler)</p>\
+            <p>Charging type USB Type-C Weight 0.32 lb $28 at Amazon Expand Collapse</p>\
+            <p>Jane is a writer. She likes cats. See full bio</p>\
+            <p>FTC: We use income earning auto affiliate links. More.</p></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Story"))
+        XCTAssertFalse(result.contains("Expand Collapse"))
+        XCTAssertFalse(result.contains("See full bio"))
+        XCTAssertFalse(result.contains("income earning"))
+        XCTAssertTrue(result.contains("A real sentence"))
+    }
+
+    func testInlineLinkSpansAndNosnippetBiosAreHandled() throws {
+        let filler = String(
+            repeating:
+                "A real sentence about the story, long enough to count. ",
+            count: 6)
+        let html = """
+            <html><body><article><h1>Story</h1>\
+            <div class="with-excerpt" data-nosnippet>Marvin is a Features Author for Android Police.</div>\
+            <p>Whether you stick to the <span class="display-card-hyperlink-article"><a href="/x">same brand or jump ship</a></span>, go. \(filler)</p>\
+            <p>\(filler)</p><p>\(filler)</p></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Story"))
+        XCTAssertTrue(result.contains("same brand or jump ship"))
+        XCTAssertFalse(result.contains("Features Author"))
+    }
+
     func testImagePlaceholderStylesAndEmptyFiguresAreRemoved() {
         let styled =
             "<p class=\"vanilla-image-block\" style=\"padding-top:100.00%;\"><img src=\"a.png\" style='x:y'></p>"
