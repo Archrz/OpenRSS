@@ -27,6 +27,23 @@ enum Style {
 }
 
 extension Style {
+    private static func adaptive(dark: Int, light: Int) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark =
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let hex = isDark ? dark : light
+            return NSColor(
+                srgbRed: CGFloat((hex >> 16) & 255) / 255,
+                green: CGFloat((hex >> 8) & 255) / 255,
+                blue: CGFloat(hex & 255) / 255, alpha: 1)
+        }
+    }
+
+    static let surfaceColor = adaptive(dark: surfaceDark, light: surfaceLight)
+
+    static let paneColor = adaptive(dark: 0x131315, light: 0xF3F3F5)
+    static let surface = Color(nsColor: surfaceColor)
+    static let pane = Color(nsColor: paneColor)
 }
 
 struct BarButton: View {

@@ -21,15 +21,18 @@ struct ArticleWebView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         PageCleaner.install(in: configuration.userContentController)
         let web = WKWebView(frame: .zero, configuration: configuration)
-        web.appearance = NSAppearance(named: .darkAqua)
-        web.underPageBackgroundColor = NSColor(white: 0.11, alpha: 1)
         web.navigationDelegate = context.coordinator
         return web
     }
 
     func updateNSView(_ web: WKWebView, context: Context) {
-        guard context.coordinator.loaded != article.id else { return }
-        context.coordinator.loaded = article.id
+        web.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        web.underPageBackgroundColor =
+            Style.surfaceColor
+        let key =
+            "\(article.id)-\(textSize)-\(readerWidth)-\(dark)-\(readerFont)-\(html.count)"
+        guard context.coordinator.loaded != key else { return }
+        context.coordinator.loaded = key
         web.loadHTMLString(page, baseURL: URL(string: article.link))
     }
 
