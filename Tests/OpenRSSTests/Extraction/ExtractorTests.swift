@@ -149,6 +149,17 @@ final class ExtractorTests: XCTestCase {
             ))
     }
 
+    func testImageCreditBecomesACaption() {
+        let cleaned = ArticleTidy.clean(
+            "<p><img src=\"a.png\">ZA Media/Shutterstock</p><p>Wi-Fi 6/6E is fast. It costs more.</p>"
+        )
+        XCTAssertTrue(
+            cleaned.contains(
+                "<img src=\"a.png\"><figcaption>ZA Media/Shutterstock</figcaption>"
+            ))
+        XCTAssertFalse(cleaned.contains("<figcaption>Wi-Fi"))
+    }
+
     func testInlineLinkSpansAndNosnippetBiosAreHandled() throws {
         let filler = String(
             repeating:

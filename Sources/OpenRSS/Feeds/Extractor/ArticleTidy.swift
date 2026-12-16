@@ -33,6 +33,8 @@ enum ArticleTidy {
         #"<figure\b[^>]*>(?:(?!<img|<picture|<video|<iframe|<audio)[\s\S])*?</figure>"#
     private static let inlineStyle = #"\s+style\s*=\s*("[^"]*"|'[^']*')"#
 
+    private static let imageCredit =
+        #"(<img\b[^>]*>)\s*([^<\s.][^<.]{1,60}/[^<.]{1,30}?)\s*(?=<|$)"#
     private static let imageRun =
         #"((<figure>\s*<img\b[^>]*>\s*</figure>|<img\b[^>]*>)\s*){2,}"#
 
