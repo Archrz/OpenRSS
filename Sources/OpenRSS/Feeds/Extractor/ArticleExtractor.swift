@@ -28,12 +28,26 @@ enum ArticleExtractor {
     }
 
     private static func normalize(_ html: String) -> String {
-        let tags = "article|aside|header|footer|main|nav|section|figure|figcaption|picture|template|dialog"
-        return html
-            .replacingOccurrences(of: #"(?is)<head\b.*?</head>|<script\b.*?</script>|<style\b.*?</style>|<noscript\b.*?</noscript>|<!--.*?-->"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"\sxmlns(:\w+)?\s*=\s*("[^"]*"|'[^']*')"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: "<(" + tags + ")\\b", with: "<div data-tag=\"$1\"", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "</(" + tags + ")\\s*>", with: "</div>", options: [.regularExpression, .caseInsensitive])
+        let tags =
+            "article|aside|header|footer|main|nav|section|figure|figcaption|picture|template|dialog|audio"
+        return
+            html
+            .replacingOccurrences(
+                of:
+                    #"(?is)<head\b.*?</head>|<script\b.*?</script>|<style\b.*?</style>|<noscript\b.*?</noscript>|<!--.*?-->"#,
+                with: "", options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: #"\sxmlns(:\w+)?\s*=\s*("[^"]*"|'[^']*')"#, with: "",
+                options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: "<(" + tags + ")\\b", with: "<div data-tag=\"$1\"",
+                options: [.regularExpression, .caseInsensitive]
+            )
+            .replacingOccurrences(
+                of: "</(" + tags + ")\\s*>", with: "</div>",
+                options: [.regularExpression, .caseInsensitive])
     }
 
     static func letters(_ text: String) -> String {

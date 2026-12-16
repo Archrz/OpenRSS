@@ -131,6 +131,24 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("A real sentence"))
     }
 
+    func testAudioPlayersSurviveExtraction() throws {
+        let filler = String(
+            repeating:
+                "A real sentence about the episode, long enough to count. ",
+            count: 6)
+        let html = """
+            <html><body><article><h1>Daily</h1><p>\(filler)</p><p>\(filler)</p>\
+            <figure class="wp-block-audio"><audio controls src="https://x.test/ep.mp3"></audio></figure>\
+            <p>\(filler)</p></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Daily"))
+        XCTAssertTrue(
+            result.contains(
+                "<audio controls preload=\"none\" src=\"https://x.test/ep.mp3\"></audio>"
+            ))
+    }
+
     func testInlineLinkSpansAndNosnippetBiosAreHandled() throws {
         let filler = String(
             repeating:
