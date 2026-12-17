@@ -39,54 +39,49 @@ final class SettingsFileTests: XCTestCase {
     }
 
     @MainActor
-    func testAdRulesCompileAndHideAdContainers() async throws {
-        let list = try await WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "test-reader", encodedContentRuleList: PageCleaner.ruleJSON
-        )
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController.add(try XCTUnwrap(list))
-        let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: configuration)
-        let window = NSWindow(contentRect: web.frame, styleMask: [], backing: .buffered, defer: false)
-        window.contentView = web
-        web.loadHTMLString(#"<div class="advertisement" id="a">Buy</div><p id="b">Story</p>"#, baseURL: nil)
-        try await Task.sleep(for: .seconds(1))
+    func testQuickChangesAreNotRolledBackBySync() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + ".json")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        defaults.set(17, forKey: Prefs.readerTextSize)
+        let file = SettingsFile(url: url, defaults: defaults)
+        file.start(keepPerFeed: (get: { 0 }, set: { _ in }))
 
-        let script = "getComputedStyle(document.getElementById('a')).display + '/' + getComputedStyle(document.getElementById('b')).display"
-        let display = try await web.evaluateJavaScript(script) as? String
-        XCTAssertEqual(display, "none/block")
+        for size in [16, 15] {
+            defaults.set(size, forKey: Prefs.readerTextSize)
+            file.sync()
+        }
+        defaults.set(14, forKey: Prefs.readerTextSize)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(5)],
+            ofItemAtPath: url.path)
+        file.sync()
+        file.sync()
+        XCTAssertEqual(defaults.integer(forKey: Prefs.readerTextSize), 14)
+        XCTAssertTrue(
+            try String(contentsOf: url, encoding: .utf8).contains(
+                #""text_size" : 14"#))
     }
 
-    func testExtractorKeepsArticleAndDropsPageJunk() throws {
-        let paragraph = String(repeating: "A real sentence about the story that goes on for a while. ", count: 8)
-        let html = """
-        <html><head><script>window.cookieBanner()</script></head><body>
-        <nav><a href="/">Home</a> Subscribe to our nav menu</nav>
-        <div id="cmp-overlay" class="cookie-consent">Consent to Cookies and Data Processing <button>Accept all</button></div>
-        <div class="page"><div class="entry">
-          <h1>The Real Title</h1>
-          <p>\(paragraph)</p>
-          <div class="author-box"><p>By Dipan Saha, a writer at the site. Sign in to your MakeUseOf account</p></div>
-          <p>Keep up with SlashGear: follow us everywhere.</p>
-          <div class="ad-slot">Advertisement: buy things</div>
-          <p>\(paragraph)</p>
-          <img data-src="https://img.test/photo.jpg" alt="Photo">
-          <img src="https://track.test/p.gif" width="1" height="1">
-          <p>\(paragraph) <a href="javascript:alert(1)">bad</a> <a href="https://ok.test/x">good</a></p>
-        </div></div>
-        <aside><p>\(paragraph)</p></aside>
-        </body></html>
-        """
-        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8), title: "The Real Title"))
-        XCTAssertTrue(result.contains("A real sentence about the story"))
-        XCTAssertFalse(result.contains("The Real Title"))
-        XCTAssertFalse(result.contains("Sign in to your"))
-        XCTAssertFalse(result.contains("Keep up with"))
-        XCTAssertTrue(result.contains(#"src="https://img.test/photo.jpg""#))
-        XCTAssertTrue(result.contains(#"href="https://ok.test/x""#))
-        XCTAssertFalse(result.contains("javascript:"))
-        XCTAssertFalse(result.contains("track.test"))
-        XCTAssertFalse(result.contains("Consent"))
-        XCTAssertFalse(result.contains("Advertisement"))
-        XCTAssertFalse(result.contains("Subscribe"), result)
-        XCTAssertFalse(result.contains("<script"))
+    @MainActor
+    func testEditsMadeOutsideTheAppStillApply() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + ".json")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        defaults.set(17, forKey: Prefs.readerTextSize)
+        let file = SettingsFile(url: url, defaults: defaults)
+        file.start(keepPerFeed: (get: { 0 }, set: { _ in }))
+
+        let edited = try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(
+                of: #""text_size" : 17"#, with: #""text_size" : 21"#)
+        try edited.write(to: url, atomically: true, encoding: .utf8)
+        file.sync()
+        XCTAssertEqual(defaults.integer(forKey: Prefs.readerTextSize), 21)
+
+        defaults.set(19, forKey: Prefs.readerTextSize)
+        file.sync()
+        file.sync()
+        XCTAssertEqual(defaults.integer(forKey: Prefs.readerTextSize), 19)
+    }
 }

@@ -3,11 +3,14 @@ import Foundation
 
 @MainActor @Observable
 final class SettingsFile {
+    var error: String?
     var keepPerFeed: (get: () -> Int, set: (Int) -> Void)?
     var savedSearches: (get: () -> [String], set: ([String]) -> Void)?
 
     let url: URL
     private let defaults: UserDefaults
+    private var seenText: String?
+    private var lastState = ""
     private var timer: Timer?
 
     static let themes = ["system", "light", "dark"]
@@ -53,6 +56,36 @@ final class SettingsFile {
     func open() {
         sync()
         NSWorkspace.shared.open(url)
+    }
+
+    func sync() {
+        if let text = try? String(contentsOf: url, encoding: .utf8),
+            text != seenText
+        {
+            load()
+            return
+        }
+        guard error == nil else { return }
+        let state = serialized()
+        guard state != lastState else { return }
+        try? state.write(to: url, atomically: true, encoding: .utf8)
+        seenText = state
+        lastState = state
+    }
+
+    func load() {
+        guard let data = try? Data(contentsOf: url) else { return }
+        seenText = String(decoding: data, as: UTF8.self)
+        guard
+            let object = try? JSONSerialization.jsonObject(with: data)
+                as? [String: Any]
+        else {
+            error = "settings.json isn't valid JSON, so the app is ignoring it."
+            return
+        }
+        error = nil
+        apply(object)
+        lastState = serialized()
     }
 
     func apply(_ json: [String: Any]) {
