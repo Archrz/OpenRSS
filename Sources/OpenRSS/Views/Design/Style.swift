@@ -9,6 +9,7 @@ enum Style {
     static let radius: CGFloat = 8
     static let rowHeight: CGFloat = 24
     static let barHeight: CGFloat = 32
+    static let titlebar: CGFloat = 52
     static let hairline: CGFloat = 1
     static let washSoft = 0.10
     static let washStrong = 0.18
@@ -47,6 +48,20 @@ extension Style {
 }
 
 struct BarButton: View {
+    let icon: String
+    let help: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.ui(13))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(help)
+    }
 }
 
 struct Hairline: View {

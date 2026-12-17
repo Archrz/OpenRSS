@@ -7,7 +7,22 @@ struct ReaderView: View {
     @State private var showOriginal = false
 
     var body: some View {
-        if let id = library.selectedArticle, let full = library.fullArticle(id) {
+        VStack(spacing: 0) {
+            actionBar
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: Style.space4) {
+            Spacer()
+            actions(
+                library.selectedArticle.flatMap(library.fullArticle)?.article)
+        }
+        .padding(.horizontal, Style.space16)
+        .frame(height: Style.titlebar)
+    }
+
     @ViewBuilder
     private func actions(_ article: Article?) -> some View {
         let id = article?.id ?? 0
@@ -56,28 +71,34 @@ struct ReaderView: View {
         .disabled(article == nil)
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if let id = library.selectedArticle, let full = library.fullArticle(id)
+        {
             Group {
-                if let html {
-                    ArticleWebView(article: full.article, authorLine: full.authorLine, html: html)
+                if let loaded, loaded.id == id {
+                    ArticleWebView(
+                        article: full.article,
+                        html: showOriginal
+                            ? (full.content.isEmpty
+                                ? full.article.summary : full.content)
+                            : loaded.html)
                 } else {
                     ProgressView("Loading article…")
                 }
             }
             .id(id)
+            .onChange(of: id) { showOriginal = false }
             .task(id: id) {
-                html = nil
-                html = await library.readableContent(for: full.article, stored: full.content)
-            }
-            .toolbar {
-                ToolbarItemGroup {
-                    if let url = URL(string: full.article.link) {
-                        ShareLink(item: url)
-                        Button("Open in Browser", systemImage: "safari") { NSWorkspace.shared.open(url) }
-                    }
-                }
+                let html = await library.readableContent(
+                    for: full.article, stored: full.content)
+                if !Task.isCancelled { loaded = (id, html) }
             }
         } else {
-            ContentUnavailableView("Select an article", systemImage: "doc.text", description: Text("Pick something from the list to read it here."))
+            ContentUnavailableView(
+                "Select an article", systemImage: "doc.text",
+                description: Text(
+                    "Pick something from the list to read it here."))
         }
     }
 }
