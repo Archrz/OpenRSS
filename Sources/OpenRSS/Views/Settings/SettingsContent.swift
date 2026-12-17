@@ -32,6 +32,15 @@ extension SettingsView {
         }
     }
 
+    private var header: some View {
+        HStack {
+            Spacer()
+            Button("Edit in settings.json", action: settingsFile.open)
+                .buttonStyle(.bordered)
+        }
+        .frame(height: Style.titlebar)
+    }
+
     func choice<T: Hashable>(
         _ selection: Binding<T>, _ options: [(String, T)], width: CGFloat = 150
     ) -> some View {
