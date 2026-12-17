@@ -5,6 +5,7 @@ struct ArticleListView: View {
     @Environment(Library.self) private var library
     @AppStorage(Prefs.sortOrderKey) private var sortOrder = Prefs.Default
         .sortOrder
+    var leadingInset: CGFloat = 0
 
     var body: some View {
         @Bindable var library = library
@@ -114,7 +115,8 @@ struct ArticleListView: View {
 
     private var subtitle: String {
         if library.isSearching { return "\(library.results.count) results" }
-        return library.unreadCount == 0 ? "All read" : "\(library.unreadCount) unread"
+        return library.unreadCount == 0
+            ? "All read" : "\(library.unreadCount) unread"
     }
 
     private func rows(_ articles: [Article]) -> some View {
@@ -147,19 +149,28 @@ struct ArticleListView: View {
             ContentUnavailableView {
                 Label("Welcome to OpenRSS", systemImage: "newspaper")
             } description: {
-                Text("Type a feed or website address in the sidebar, or bring your feeds from another reader.")
+                Text(
+                    "Type a feed or website address in the sidebar, or bring your feeds from another reader."
+                )
             } actions: {
-                Button("Import OPML…") { Task { _ = await library.importFromPanel() } }
+                Button("Import OPML…") {
+                    Task { _ = await library.importFromPanel() }
+                }
             }
         } else if library.isSearching && library.results.isEmpty {
             ContentUnavailableView.search(text: library.query)
         } else if library.visibleArticles.isEmpty {
             if library.isRefreshing {
-                ContentUnavailableView("Loading articles", systemImage: "arrow.clockwise")
+                ContentUnavailableView(
+                    "Loading articles", systemImage: "arrow.clockwise")
             } else if library.unreadOnly && !library.articles.isEmpty {
-                ContentUnavailableView("You're all caught up", systemImage: "checkmark.circle", description: Text("No unread articles here."))
+                ContentUnavailableView(
+                    "You're all caught up", systemImage: "checkmark.circle",
+                    description: Text("No unread articles here."))
             } else {
-                ContentUnavailableView("No articles", systemImage: "tray", description: Text("Refresh to check for new articles."))
+                ContentUnavailableView(
+                    "No articles", systemImage: "tray",
+                    description: Text("Refresh to check for new articles."))
             }
         }
     }
