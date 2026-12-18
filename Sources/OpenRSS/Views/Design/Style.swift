@@ -40,8 +40,11 @@ extension Style {
         }
     }
 
+    static let surfaceDark = 0x1C1C1E
+    static let surfaceLight = 0xFFFFFF
     static let surfaceColor = adaptive(dark: surfaceDark, light: surfaceLight)
 
+    static func css(_ hex: Int) -> String { String(format: "#%06x", hex) }
     static let paneColor = adaptive(dark: 0x131315, light: 0xF3F3F5)
     static let surface = Color(nsColor: surfaceColor)
     static let pane = Color(nsColor: paneColor)

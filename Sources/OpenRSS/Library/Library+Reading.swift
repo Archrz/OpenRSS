@@ -25,12 +25,14 @@ extension Library {
         loadCounts()
     }
 
-    func markAllRead() {
-        if selectedFeed > 0 {
-            try? db.run("UPDATE articles SET read = 1 WHERE feed_id = ?", [selectedFeed])
-        } else {
-            try? db.run("UPDATE articles SET read = 1")
-        }
+    private func setFeedFlag(_ column: String, _ on: Bool, for feed: Feed) {
+        try? db.run(
+            "UPDATE feeds SET \(column) = ? WHERE id = ?",
+            [on ? 1 : 0, feed.id]
+        )
+        reload()
+    }
+
     func setNotify(_ on: Bool, for feed: Feed) {
         if on { Notifier.requestAuthorization() }
         setFeedFlag("notify", on, for: feed)
