@@ -155,4 +155,8 @@ final class SettingsFile {
             + "\n"
     }
 
+    private func set(_ key: String, _ value: AnyHashable) {
+        if defaults.object(forKey: key) as? AnyHashable == value { return }
+        defaults.set(value, forKey: key)
+    }
 }

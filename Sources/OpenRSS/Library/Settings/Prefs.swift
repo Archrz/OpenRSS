@@ -17,6 +17,20 @@ enum Prefs {
     static let sortOrders = ["newest", "oldest"]
     static let readerFonts = ["sans", "serif", "mono"]
 
+    enum Default {
+        static let appearance = 0
+        static let compactList = false
+        static let showSummaries = true
+        static let mutedWords = ""
+        static let sortOrder = "newest"
+        static let readerFont = "sans"
+        static let refreshMinutes = 30
+        static let textSize = 17
+        static let readerWidth = 0
+        static let markReadOnOpen = true
+        static let browserFallback = true
+    }
+
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             appearanceKey: Default.appearance,
