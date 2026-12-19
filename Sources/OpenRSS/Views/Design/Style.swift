@@ -62,6 +62,7 @@ struct BarButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .foregroundStyle(.secondary)
         .help(help)
     }

@@ -15,7 +15,7 @@ extension ArticleExtractor {
         let tag = tag(element)
 
         let text = element.trimmedText
-        if blockTags.contains(tag), text.count <= 300,
+        if blockTags.contains(tag), text.count <= 300, !state.seen.isEmpty,
             text.firstMatch(of: paywallPhrases) != nil
         {
             state.cutOff = true

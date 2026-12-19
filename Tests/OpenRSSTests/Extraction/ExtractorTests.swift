@@ -234,4 +234,30 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("real sentence"))
         XCTAssertFalse(result.contains("Different words"))
     }
+
+    func testRepeatedTitleHeadingIsNotTreatedAsAnotherPost() throws {
+        let filler = String(
+            repeating: "A real sentence about the story goes here. ", count: 8)
+        let html = """
+            <html><body><div class="top"><h1>The Chosen Story Title</h1></div>\
+            <div class="post"><h1>The Chosen Story Title</h1>\
+            <div class="body"><p>\(filler)</p><p>\(filler)</p></div></div></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("real sentence"))
+    }
+
+    func testSubscribersOnlyLegendBeforeTheStoryIsNotAPaywall() throws {
+        let filler = String(
+            repeating: "A real sentence about the story goes here. ", count: 8)
+        let html = """
+            <html><body><article><div class="prefs"><span>* Subscribers only</span></div>\
+            <div class="body"><p>\(filler)</p><p>\(filler) more</p></div></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(result.contains("real sentence"))
+    }
 }

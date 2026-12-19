@@ -34,7 +34,9 @@ extension ArticleExtractor {
             })
         else { return }
         for later in headings[(own + 1)...]
-        where letters(later.stringValue ?? "").count > 15 {
+        where letters(later.stringValue ?? "") != wanted
+            && letters(later.stringValue ?? "").count > 15
+        {
             var top: XMLNode = later
             while let parent = top.parent as? XMLElement,
                 parent.attribute(forName: "data-title-path") == nil
