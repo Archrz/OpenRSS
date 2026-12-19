@@ -31,3 +31,7 @@ Run the tests with `swift test`.
 ## data
 
 Your data lives in `~/Library/Application Support/OpenRSS/openrss.db`. On first launch an existing database from the Go version (`~/.local/share/openrss/openrss.db`) is copied there. If the database is damaged it is moved aside and a fresh one is started, and a backup is made before any upgrade.
+
+## license
+
+MIT, see [LICENSE](LICENSE).
