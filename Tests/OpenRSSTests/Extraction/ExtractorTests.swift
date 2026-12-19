@@ -23,11 +23,15 @@ final class ExtractorTests: XCTestCase {
         web.loadHTMLString(
             #"<div class="advertisement" id="a">Buy</div><p id="b">Story</p>"#,
             baseURL: nil)
-        try await Task.sleep(for: .seconds(1))
-
         let script =
             "getComputedStyle(document.getElementById('a')).display + '/' + getComputedStyle(document.getElementById('b')).display"
-        let display = try await web.evaluateJavaScript(script) as? String
+        var display: String?
+        for _ in 0..<50 {
+            display = try? await web.evaluateJavaScript(script) as? String
+            if display == "none/block" { break }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        withExtendedLifetime((web, window)) {}
         XCTAssertEqual(display, "none/block")
     }
 
