@@ -18,14 +18,15 @@ A native macOS RSS reader. Read your feeds and search across every article, comp
 
 ## build
 
-OpenRSS is a SwiftUI app and needs Xcode installed.
+OpenRSS is a SwiftUI app and needs Xcode installed to build locally.
 
 ```
 ./build.sh
 open OpenRSS.app
 ```
 
-`build.sh` signs the app with your Apple Development certificate if one is in your keychain, otherwise ad-hoc. Run the tests with `swift test`.
+`build.sh` signs the app with your Apple Development certificate if one is in your keychain, otherwise ad-hoc.
+Run the tests with `swift test`.
 
 ## data
 
