@@ -26,9 +26,10 @@ extension ArticleExtractor {
     }
 
     static func scoresInsideArticle(_ scores: [Scored]) -> [Scored] {
+        let floor = max(minimumLength, (scores.map(\.score).max() ?? 0) / 2)
         let marked = scores.filter {
             $0.element.attribute(forName: "data-title-path") != nil
-                && $0.score >= minimumLength
+                && $0.score >= floor
         }
         guard
             let anchor = marked.max(by: { $0.element.level < $1.element.level }

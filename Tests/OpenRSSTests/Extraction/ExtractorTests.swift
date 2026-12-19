@@ -260,4 +260,45 @@ final class ExtractorTests: XCTestCase {
             ArticleExtractor.extract(from: Data(html.utf8)))
         XCTAssertTrue(result.contains("real sentence"))
     }
+
+    private static let storyText = String(
+        repeating: "A real sentence about the story goes here. ", count: 8)
+
+    func testElementsHiddenByThePageAreDropped() throws {
+        let html = """
+            <html><body><div><div x-cloak><p>\(String(repeating: "Join our club today for perks and more. ", count: 3))</p></div>\
+            <div style="display: none"><p>\(String(repeating: "Hidden promo text that nobody sees. ", count: 4))</p></div>\
+            <div class="post"><p>\(Self.storyText)</p><p>\(Self.storyText) more</p></div></div></body></html>
+            """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(result.contains("real sentence"))
+        XCTAssertFalse(result.contains("Join our club"))
+        XCTAssertFalse(result.contains("Hidden promo"))
+    }
+
+    func testLongCommentThreadsAreDropped() throws {
+        let comment = String(
+            repeating: "I disagree with this take for several reasons. ", count: 40)
+        let html = """
+            <html><body><div class="page"><div class="post"><p>\(Self.storyText)</p><p>\(Self.storyText) more</p></div>\
+            <div id="comments"><p>\(comment)</p><p>\(comment)</p></div></div></body></html>
+            """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(result.contains("real sentence"))
+        XCTAssertFalse(result.contains("I disagree"))
+    }
+
+    func testTitleSectionThatHoldsOnlyTheIntroDoesNotCutTheArticleShort() throws {
+        let rest = (1...12).map {
+            "<p>Part \($0) of the long story continues here with plenty of words to read. \(Self.storyText)</p>"
+        }.joined()
+        let html = """
+            <html><body><article><div class="intro"><h1>The Chosen Story Title</h1>\
+            <p>\(Self.storyText)</p></div><div class="rest">\(rest)</div></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("Part 12 of the long story"))
+    }
 }

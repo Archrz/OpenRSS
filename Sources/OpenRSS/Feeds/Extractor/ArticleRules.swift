@@ -2,7 +2,7 @@ import Foundation
 
 extension ArticleExtractor {
     static let minimumLength = 300
-    static let version = 2
+    static let version = 3
 
     static let browserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"

@@ -18,6 +18,7 @@ extension ArticleExtractor {
         let tag = tag(element)
         if droppedTags.contains(tag) { return true }
         if keptTags.contains(tag) { return false }
+        if isHiddenByPage(element) { return true }
         if structuralTags.contains(tag) {
             return paragraphLength(element) < 1200
         }
@@ -32,7 +33,13 @@ extension ArticleExtractor {
             !words.isDisjoint(with: noiseWords)
             || (noiseFragments.contains(where: label.contains)
                 && !label.contains("hyperlink"))
-        if labelled && paragraphLength(element) < 1200 { return true }
+        if labelled
+            && (paragraphLength(element) < 1200
+                || (!words.isDisjoint(with: ["comments", "comment"])
+                    && element.attribute(forName: "data-title-path") == nil))
+        {
+            return true
+        }
 
         let text = element.trimmedText
         if element.attribute(forName: "data-nosnippet") != nil,
@@ -55,6 +62,19 @@ extension ArticleExtractor {
             return true
         }
         return text.count <= 1200 && text.firstMatch(of: authorBio) != nil
+    }
+
+    private static func isHiddenByPage(_ element: XMLElement) -> Bool {
+        func has(_ name: String) -> Bool {
+            element.attribute(forName: name) != nil
+        }
+        if has("hidden") || has("x-cloak") { return true }
+        if element.attribute(forName: "aria-hidden")?.stringValue == "true" {
+            return true
+        }
+        let style = element.attribute(forName: "style")?.stringValue ?? ""
+        return style.range(
+            of: #"display\s*:\s*none"#, options: .regularExpression) != nil
     }
 
     private static func linkDensity(_ element: XMLElement) -> Double {
