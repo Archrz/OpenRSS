@@ -12,7 +12,7 @@ A native macOS RSS reader. Read your feeds and search across every article, comp
 - **Sidebar**: feeds with unread counts, grouped into folders by dragging. Smart views for Starred, Today, Unread and a daily Digest. Refresh one feed or all at once, and rename feeds.
 - **Per-feed options**: notifications for new articles and always loading the full page.
 - **Articles**: star, mark read or unread, mark everything above or below as read, mute words, copy a clean link without tracking parameters, and copy an article as Markdown.
-- **Keyboard**: `j` `k` move, `m` read, `s` star, `o` open in browser, `u` unread, `r` refresh, `space` next, `/` search.
+- **Keyboard**: `j` `k` move, `m` toggle read, `s` star, `o` open in browser, `u` unread-only filter, `r` refresh, `space` next unread, `/` search.
 - **Settings**: a searchable settings window, or edit `settings.json` directly.
 - **OPML**: import and export your feeds, including folders.
 
