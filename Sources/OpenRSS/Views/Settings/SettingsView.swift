@@ -20,6 +20,7 @@ struct SettingsView: View {
     @Environment(Library.self) var library
     @Environment(SettingsFile.self) var settingsFile
     @State var confirmingClear = false
+    @State var confirmingRemoveFeeds = false
     @State var message = ""
     @State var query = ""
     @State var category = SettingsCategory.general
@@ -31,6 +32,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.showSummariesKey) var showSummaries = Prefs.Default
         .showSummaries
     @AppStorage(Prefs.mutedWordsKey) var mutedWords = Prefs.Default.mutedWords
+    @AppStorage(Prefs.alertWordsKey) var alertWords = Prefs.Default.alertWords
     @AppStorage(Prefs.sortOrderKey) var sortOrder = Prefs.Default.sortOrder
     @AppStorage(Prefs.readerFontKey) var readerFont = Prefs.Default.readerFont
     @AppStorage(Prefs.refreshMinutes) var refreshMinutes = Prefs.Default
@@ -66,6 +68,15 @@ struct SettingsView: View {
             Text(
                 "Feeds and starred articles stay. Articles are downloaded again on the next refresh."
             )
+        }
+        .confirmationDialog(
+            "Delete all feeds?", isPresented: $confirmingRemoveFeeds
+        ) {
+            Button("Delete All Feeds", role: .destructive) {
+                library.removeAllFeeds()
+            }
+        } message: {
+            Text("All feeds and their articles are deleted, starred included.")
         }
     }
 }

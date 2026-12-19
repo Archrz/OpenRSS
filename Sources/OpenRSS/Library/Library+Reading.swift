@@ -136,6 +136,15 @@ extension Library {
         loadArticles()
     }
 
+    func removeAllFeeds() {
+        selectedArticle = nil
+        try? db.run("DELETE FROM feeds")
+        failures = [:]
+        results = []
+        selectedFeed = 0
+        reload()
+    }
+
     func removeFeed(_ id: Int64) {
         try? db.run("DELETE FROM feeds WHERE id = ?", [id])
         failures[id] = nil

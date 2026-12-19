@@ -117,6 +117,9 @@ final class SettingsFile {
         if let words = json["muted_words"] as? [String] {
             set(Prefs.mutedWordsKey, words.joined(separator: ", "))
         }
+        if let words = json["alert_words"] as? [String] {
+            set(Prefs.alertWordsKey, words.joined(separator: ", "))
+        }
         if let value = json["keep_per_feed"] as? Int, let keepPerFeed,
             keepPerFeed.get() != max(0, value)
         {
@@ -125,17 +128,20 @@ final class SettingsFile {
     }
 
     func serialized() -> String {
-        let muted = (defaults.string(forKey: Prefs.mutedWordsKey) ?? "")
-            .split(separator: ",").map {
-                $0.trimmingCharacters(in: .whitespaces)
-            }.filter { !$0.isEmpty }
+        func words(_ key: String) -> [String] {
+            (defaults.string(forKey: key) ?? "")
+                .split(separator: ",").map {
+                    $0.trimmingCharacters(in: .whitespaces)
+                }.filter { !$0.isEmpty }
+        }
         var values: [String: Any] = [
             "theme": Self.themes[
                 min(max(defaults.integer(forKey: Prefs.appearanceKey), 0), 2)],
             "text_size": defaults.integer(forKey: Prefs.readerTextSize),
             "article_width": defaults.integer(forKey: Prefs.readerWidth),
             "refresh_minutes": defaults.integer(forKey: Prefs.refreshMinutes),
-            "muted_words": muted,
+            "muted_words": words(Prefs.mutedWordsKey),
+            "alert_words": words(Prefs.alertWordsKey),
             "keep_per_feed": keepPerFeed?.get() ?? 0,
             "saved_searches": savedSearches?.get() ?? [],
         ]

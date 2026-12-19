@@ -106,6 +106,18 @@ final class FeatureSetTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(library.feeds.first).fullPage)
     }
 
+    func testRemoveAllFeedsDeletesFeedsAndArticles() async throws {
+        let library = try library([
+            "https://a.test/feed": [article("https://a.test/1", "Alpha")],
+            "https://b.test/feed": [article("https://b.test/1", "Beta")],
+        ])
+        _ = await library.addFeed("https://a.test/feed")
+        _ = await library.addFeed("https://b.test/feed")
+        library.removeAllFeeds()
+        XCTAssertTrue(library.feeds.isEmpty)
+        XCTAssertEqual(library.articleTotal, 0)
+    }
+
     func testSettingsFileListsEveryPreference() throws {
         let url = URL(
             fileURLWithPath: NSTemporaryDirectory() + UUID().uuidString
@@ -118,7 +130,7 @@ final class FeatureSetTests: XCTestCase {
         for key in [
             "theme", "compact_list", "show_summaries", "text_size",
             "refresh_minutes", "mark_read_on_open",
-            "hidden_browser", "muted_words", "keep_per_feed", "sort_order",
+            "hidden_browser", "muted_words", "alert_words", "keep_per_feed", "sort_order",
             "reader_font", "article_width", "saved_searches",
         ] {
             XCTAssertTrue(text.contains("\"\(key)\""), key)

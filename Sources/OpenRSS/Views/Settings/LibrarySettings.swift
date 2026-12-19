@@ -63,7 +63,16 @@ extension SettingsView {
             Button("Clear…", role: .destructive) { confirmingClear = true }
                 .buttonStyle(.bordered)
         }
-        if !message.isEmpty {
+        row(
+            .library, "Delete All Feeds",
+            "Remove every feed and its articles."
+        ) {
+            Button("Delete…", role: .destructive) {
+                confirmingRemoveFeeds = true
+            }
+            .buttonStyle(.bordered)
+        }
+        if !message.isEmpty && (query.isEmpty ? category == .library : true) {
             Text(message).font(.ui(12)).foregroundStyle(.secondary)
                 .padding(.top, 8)
         }

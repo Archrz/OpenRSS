@@ -35,5 +35,14 @@ extension SettingsView {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 200)
         }
+        row(
+            .reading, "Alert Words",
+            "Notify when a new article in any feed has these words in the title or summary. Separate with commas."
+        ) {
+            TextField("election, outage", text: $alertWords)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 200)
+                .onSubmit { Notifier.requestAuthorization() }
+        }
     }
 }

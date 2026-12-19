@@ -86,25 +86,30 @@ extension Library {
         case .success(let fetched):
             failures[feed.id] = nil
             backoff[feed.id] = nil
-            if !fetched.notModified, let added = try? store(fetched, in: feed),
-                feed.notify, added.count > 0
-            {
-                Notifier.post(
-                    feed: feed.title, count: added.count,
-                    firstTitle: added.firstTitle)
+            if !fetched.notModified, let added = try? store(fetched, in: feed) {
+                if let hit = added.alerts.first {
+                    Notifier.post(
+                        feed: "Matching articles", count: added.alerts.count,
+                        firstTitle: hit)
+                } else if feed.notify, added.count > 0 {
+                    Notifier.post(
+                        feed: feed.title, count: added.count,
+                        firstTitle: added.firstTitle)
+                }
             }
         }
     }
 
     @discardableResult
     private func store(_ fetched: FetchResult, in feed: Feed) throws -> (
-        count: Int, firstTitle: String
+        count: Int, firstTitle: String, alerts: [String]
     ) {
+        let alertWords = Prefs.alertWords
         let now = Date().sqlText
         let known = try db.query(
             "SELECT count(*) FROM articles WHERE feed_id = ?", [feed.id]
         ) { $0.int(0) }[0]
-        var added: (count: Int, firstTitle: String) = (0, "")
+        var added: (count: Int, firstTitle: String, alerts: [String]) = (0, "", [])
         try db.inTransaction {
             if let resolved = fetched.resolvedURL {
                 try db.run(
@@ -134,6 +139,11 @@ extension Library {
                     added.count += 1
                     if added.firstTitle.isEmpty {
                         added.firstTitle = article.title
+                    }
+                    let text = "\(article.title) \(summarize(article.content))"
+                        .lowercased()
+                    if alertWords.contains(where: text.contains) {
+                        added.alerts.append(article.title)
                     }
                 }
             }

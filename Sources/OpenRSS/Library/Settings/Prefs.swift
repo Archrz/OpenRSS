@@ -11,6 +11,7 @@ enum Prefs {
     static let savedSearchesKey = "savedSearches"
     static let appearanceKey = "appearance"
     static let mutedWordsKey = "mutedWords"
+    static let alertWordsKey = "alertWords"
     static let sortOrderKey = "sortOrder"
     static let readerFontKey = "readerFont"
     static let readerWidth = "articleWidth"
@@ -22,6 +23,7 @@ enum Prefs {
         static let compactList = false
         static let showSummaries = true
         static let mutedWords = ""
+        static let alertWords = ""
         static let sortOrder = "newest"
         static let readerFont = "sans"
         static let refreshMinutes = 30
@@ -37,6 +39,7 @@ enum Prefs {
             compactListKey: Default.compactList,
             showSummariesKey: Default.showSummaries,
             mutedWordsKey: Default.mutedWords,
+            alertWordsKey: Default.alertWords,
             sortOrderKey: Default.sortOrder,
             readerFontKey: Default.readerFont,
             refreshMinutes: Default.refreshMinutes,
@@ -47,8 +50,11 @@ enum Prefs {
         ])
     }
 
-    static var mutedWords: [String] {
-        (UserDefaults.standard.string(forKey: mutedWordsKey) ?? "")
+    static var mutedWords: [String] { words(mutedWordsKey) }
+    static var alertWords: [String] { words(alertWordsKey) }
+
+    private static func words(_ key: String) -> [String] {
+        (UserDefaults.standard.string(forKey: key) ?? "")
             .split { $0 == "," || $0 == "\n" }
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
             .filter { !$0.isEmpty }
