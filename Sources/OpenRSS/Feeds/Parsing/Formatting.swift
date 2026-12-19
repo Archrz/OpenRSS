@@ -38,18 +38,49 @@ extension String {
     }
 }
 
-func summarize(_ html: String, limit: Int = 220) -> String {
-    let entities = [
-        "&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'",
-        "&apos;": "'",
-        "&amp;": "&",
+extension String {
+    private static let namedEntities = [
+        "nbsp": "\u{A0}", "lt": "<", "gt": ">", "quot": "\"", "apos": "'",
+        "amp": "&", "ndash": "–", "mdash": "—", "hellip": "…",
+        "lsquo": "‘", "rsquo": "’", "ldquo": "“", "rdquo": "”",
+        "copy": "©", "reg": "®", "trade": "™", "laquo": "«", "raquo": "»",
+        "middot": "·", "bull": "•", "euro": "€", "times": "×", "rarr": "→",
+        "larr": "←", "deg": "°", "aacute": "á", "eacute": "é", "iacute": "í",
+        "oacute": "ó", "uacute": "ú", "agrave": "à", "egrave": "è",
+        "auml": "ä", "ouml": "ö", "uuml": "ü", "ntilde": "ñ", "oslash": "ø",
+        "aring": "å", "ccedil": "ç", "szlig": "ß",
     ]
-    var text = html.replacingOccurrences(
-        of: "<[^>]*>", with: " ", options: .regularExpression)
-    for (entity, replacement) in entities {
-        text = text.replacingOccurrences(of: entity, with: replacement)
+
+    var entitiesDecoded: String {
+        guard contains("&") else { return self }
+        var result = ""
+        var rest = self[...]
+        let pattern = #/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#
+        while let match = rest.firstMatch(of: pattern) {
+            result += rest[..<match.range.lowerBound]
+            let name = String(match.output.1)
+            var decoded: String?
+            if name.hasPrefix("#") {
+                let digits = name.dropFirst()
+                let code =
+                    digits.first == "x" || digits.first == "X"
+                    ? UInt32(digits.dropFirst(), radix: 16)
+                    : UInt32(digits)
+                decoded = code.flatMap(Unicode.Scalar.init).map(String.init)
+            } else {
+                decoded = Self.namedEntities[name]
+            }
+            result += decoded ?? String(rest[match.range])
+            rest = rest[match.range.upperBound...]
+        }
+        return result + rest
     }
-    text = text.replacingOccurrences(
+}
+
+func summarize(_ html: String, limit: Int = 220) -> String {
+    let text = html.replacingOccurrences(
+        of: "<[^>]*>", with: " ", options: .regularExpression
+    ).entitiesDecoded.replacingOccurrences(
         of: #"\s+"#, with: " ", options: .regularExpression
     )
     .trimmingCharacters(in: .whitespaces)

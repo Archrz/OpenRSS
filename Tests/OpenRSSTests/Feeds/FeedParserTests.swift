@@ -116,4 +116,16 @@ final class FeedParserTests: XCTestCase {
         XCTAssertTrue(
             FeedError.message(for: FeedError.status(404)).contains("404"))
     }
+
+    func testEntitiesAreDecodedOnceInSummariesAndTitles() throws {
+        XCTAssertEqual(
+            summarize("<p>It&#8217;s &#x26; &amp;lt;b&amp;gt; &hellip; &bogus;</p>"),
+            "It’s & &lt;b&gt; … &bogus;")
+        let xml = """
+            <rss><channel><title>T</title><item><title>Martin-&amp;#201;ric</title>\
+            <link>https://a.test/1</link></item></channel></rss>
+            """
+        let result = try FeedClient.parse(Data(xml.utf8))
+        XCTAssertEqual(result.articles.first?.title, "Martin-Éric")
+    }
 }

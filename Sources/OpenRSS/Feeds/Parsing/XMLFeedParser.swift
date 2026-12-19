@@ -72,7 +72,7 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         return ParsedArticle(
             link: f["link"] ?? f["item/link"] ?? f["item/guid"] ?? f["entry/id"]
                 ?? "",
-            title: f["item/title"] ?? f["entry/title"] ?? "",
+            title: (f["item/title"] ?? f["entry/title"] ?? "").entitiesDecoded,
             author: f["item/creator"] ?? f["author/name"] ?? rssAuthor.name,
             authorEmail: f["author/email"] ?? rssAuthor.email,
             pubDate: date.flatMap(parseDate),
