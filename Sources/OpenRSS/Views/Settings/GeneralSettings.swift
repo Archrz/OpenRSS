@@ -27,22 +27,38 @@ extension SettingsView {
     @ViewBuilder
     var readingSection: some View {
         heading(.reading, "Filtering")
-        row(
-            .reading, "Muted Words",
-            "Hide articles with these words in the title or summary. Separate with commas."
-        ) {
-            TextField("giveaway, deal", text: $mutedWords)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 200)
-        }
-        row(
-            .reading, "Alert Words",
-            "Notify when a new article in any feed has these words in the title or summary. Separate with commas."
-        ) {
-            TextField("election, outage", text: $alertWords)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 200)
-                .onSubmit { Notifier.requestAuthorization() }
+        wordsBox(
+            "Muted Words",
+            "Hide articles with these words in the title or summary. Separate with commas.",
+            $mutedWords)
+        wordsBox(
+            "Alert Words",
+            "Notify when a new article in any feed has these words in the title or summary. Separate with commas.",
+            $alertWords, onEdit: Notifier.requestAuthorization)
+    }
+
+    @ViewBuilder
+    private func wordsBox(
+        _ title: String, _ detail: String, _ text: Binding<String>,
+        onEdit: (() -> Void)? = nil
+    ) -> some View {
+        if query.isEmpty
+            ? category == .reading : fuzzyMatches(query, title + " " + detail)
+        {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                Text(detail).font(.ui(12)).foregroundStyle(.secondary)
+                TextEditor(text: text)
+                    .font(.ui(13))
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .frame(height: 110)
+                    .background(Color.primary.opacity(Style.washSoft))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .onChange(of: text.wrappedValue) { onEdit?() }
+            }
+            .padding(.vertical, 16)
+            Hairline().opacity(0.5)
         }
     }
 }

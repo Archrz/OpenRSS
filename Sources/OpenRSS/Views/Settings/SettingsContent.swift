@@ -7,9 +7,6 @@ extension SettingsView {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         header
-                        Text(query.isEmpty ? category.rawValue : "Results")
-                            .font(.ui(22, .semibold)).padding(.bottom, 16)
-                            .id("top")
                         if let problem = settingsFile.error {
                             Text(problem).font(.ui(12)).foregroundStyle(.red)
                                 .padding(.bottom, 16)
@@ -34,11 +31,14 @@ extension SettingsView {
 
     private var header: some View {
         HStack {
+            Text(query.isEmpty ? category.rawValue : "Results")
+                .font(.ui(22, .semibold))
             Spacer()
             Button("Edit in settings.json", action: settingsFile.open)
                 .buttonStyle(.bordered)
         }
-        .frame(height: Style.titlebar)
+        .padding(.top, Style.space24)
+        .id("top")
     }
 
     func choice<T: Hashable>(
