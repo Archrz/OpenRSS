@@ -1,25 +1,24 @@
 # OpenRSS
 
 > [!Warning]
-> OpenRSS is a beta software that is actively being developed, USE AT YOUR OWN RISK.
+> OpenRSS is beta software that is actively being developed, USE AT YOUR OWN RISK.
 
-This is a project that is built to read through multiple articales and search across all of them, completely locally.
-
-OpenRSS is built to run on macOS and will be for some time going forward.
+A native macOS RSS reader. Read your feeds and search across every article, completely locally.
 
 ## features
 
-Search: Allows search across all cached articales downloaded, by using either keywords like this: security, android, iphone or exact wording like: "zero day", "github has issues"
-
-Sidebar: The sidebar has all the sites on the left and can refresh individually or all at once using the refresh all at the top.
-
-Settings menu: with a settings menu you can clear cached articales or import a opml file or export current.
-
-Reading: In the main window, your articles with fill up the screen. By clicking on OpenRSS will go to the site and parse it into the app itself so you can read it inside OpenRSS without having to do anything else.
+- **Reading**: opening an article fetches the page and shows just the article, with ads, cookie banners, author boxes and page clutter removed. Sites that block downloads are loaded in a hidden browser instead. Light and dark themes, reader font, text size and article width are adjustable.
+- **Search**: search all downloaded articles by keywords like `security android iphone`, or by exact phrase like `"zero day"`. Searches can be saved to the sidebar.
+- **Sidebar**: feeds with unread counts, grouped into folders by dragging. Smart views for Starred, Today, Unread and a daily Digest. Refresh one feed or all at once, and rename feeds.
+- **Per-feed options**: notifications for new articles and always loading the full page.
+- **Articles**: star, mark read or unread, mark everything above or below as read, mute words, copy a clean link without tracking parameters, and copy an article as Markdown.
+- **Keyboard**: `j` `k` move, `m` read, `s` star, `o` open in browser, `u` unread, `r` refresh, `space` next, `/` search.
+- **Settings**: a searchable settings window, or edit `settings.json` directly.
+- **OPML**: import and export your feeds, including folders.
 
 ## build
 
-OpenRSS is a native SwiftUI app. You need Xcode installed.
+OpenRSS is a SwiftUI app and needs Xcode installed.
 
 ```
 ./build.sh
@@ -28,4 +27,6 @@ open OpenRSS.app
 
 `build.sh` signs the app with your Apple Development certificate if one is in your keychain, otherwise ad-hoc. Run the tests with `swift test`.
 
-Your data lives in `~/Library/Application Support/OpenRSS/openrss.db`. On first launch an existing database from the Go version (`~/.local/share/openrss/openrss.db`) is copied there.
+## data
+
+Your data lives in `~/Library/Application Support/OpenRSS/openrss.db`. On first launch an existing database from the Go version (`~/.local/share/openrss/openrss.db`) is copied there. If the database is damaged it is moved aside and a fresh one is started, and a backup is made before any upgrade.
