@@ -392,4 +392,15 @@ final class ExtractorTests: XCTestCase {
                 from: Data(html.utf8), title: "The Chosen Story Title"))
         XCTAssertTrue(result.contains("real sentence"))
     }
+
+    func testTranslateBlocksRoundTrip() {
+        let html = "<h2>Hola</h2><p>Un <a href=\"x\">texto</a> largo.</p><pre>code</pre><ul><li>Uno</li></ul>"
+        XCTAssertEqual(
+            ArticleTranslate.blocks(in: html), ["Hola", "Un texto largo.", "Uno"])
+        XCTAssertEqual(
+            ArticleTranslate.apply(["Hello", "A long text.", "One & only"], to: html),
+            "<h2>Hello</h2><p>A long text.</p><pre>code</pre><ul><li>One &amp; only</li></ul>")
+        XCTAssertTrue(ArticleTranslate.isLikelyEnglish("The quick brown fox jumps over the lazy dog"))
+        XCTAssertFalse(ArticleTranslate.isLikelyEnglish("أداة تحويل النص لصوت من الأدوات اللي بتقنعك بسرعة"))
+    }
 }

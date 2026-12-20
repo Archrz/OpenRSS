@@ -6,11 +6,59 @@ struct ReaderView: View {
     @State private var loaded: (id: Int64, html: String)?
     @State private var showOriginal = false
     @State private var copiedLink = false
+    @State private var translated: (id: Int64, title: String, html: String)?
+    @State private var translateTrigger = 0
+    @State private var translating = false
 
     var body: some View {
         VStack(spacing: 0) {
             actionBar
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .translating(trigger: translateTrigger, texts: translationTexts) {
+            result in
+            translating = false
+            guard let result, let id = library.selectedArticle,
+                let shown = shownHTML
+            else { return }
+            translated = (
+                id, result[0],
+                ArticleTranslate.apply(Array(result.dropFirst()), to: shown)
+            )
+        }
+    }
+
+    private var shownHTML: String? {
+        guard let id = library.selectedArticle, let loaded, loaded.id == id,
+            let full = library.fullArticle(id)
+        else { return nil }
+        return showOriginal
+            ? (full.content.isEmpty ? full.article.summary : full.content)
+            : loaded.html
+    }
+
+    private var translationTexts: [String] {
+        guard let id = library.selectedArticle,
+            let title = library.fullArticle(id)?.article.title,
+            let shown = shownHTML
+        else { return [] }
+        return [title] + ArticleTranslate.blocks(in: shown)
+    }
+
+    private var needsTranslation: Bool {
+        guard #available(macOS 15, *), let shown = shownHTML,
+            let title = library.selectedArticle.flatMap(library.fullArticle)?
+                .article.title
+        else { return false }
+        return !ArticleTranslate.isLikelyEnglish(title + " " + shown.plainText)
+    }
+
+    private func toggleTranslation() {
+        if translated != nil {
+            translated = nil
+        } else {
+            translating = true
+            translateTrigger += 1
         }
     }
 
@@ -42,6 +90,18 @@ struct ReaderView: View {
                 help: showOriginal
                     ? "Show Extracted Page" : "Show Original Feed Content"
             ) { showOriginal.toggle() }
+            if needsTranslation || translated != nil {
+                if translating {
+                    ProgressView().controlSize(.small)
+                        .frame(width: 28, height: 28)
+                } else {
+                    BarButton(
+                        icon: translated == nil ? "translate" : "globe",
+                        help: translated == nil
+                            ? "Translate to English" : "Show Original Language"
+                    ) { toggleTranslation() }
+                }
+            }
             Menu {
                 Button("Copy as Markdown") { library.copyMarkdown(id) }
             } label: {
@@ -80,6 +140,13 @@ struct ReaderView: View {
         .disabled(article == nil)
     }
 
+    private func translatedArticle(_ article: Article) -> Article {
+        guard let translated, translated.id == article.id else { return article }
+        var copy = article
+        copy.title = translated.title
+        return copy
+    }
+
     @ViewBuilder
     private var content: some View {
         if let id = library.selectedArticle, let full = library.fullArticle(id)
@@ -87,17 +154,24 @@ struct ReaderView: View {
             Group {
                 if let loaded, loaded.id == id {
                     ArticleWebView(
-                        article: full.article,
-                        html: showOriginal
-                            ? (full.content.isEmpty
-                                ? full.article.summary : full.content)
-                            : loaded.html)
+                        article: translatedArticle(full.article),
+                        html: translated?.id == id
+                            ? translated?.html ?? ""
+                            : showOriginal
+                                ? (full.content.isEmpty
+                                    ? full.article.summary : full.content)
+                                : loaded.html)
                 } else {
                     ProgressView("Loading article…")
                 }
             }
             .id(id)
-            .onChange(of: id) { showOriginal = false }
+            .onChange(of: id) {
+                showOriginal = false
+                translated = nil
+                translating = false
+            }
+            .onChange(of: showOriginal) { translated = nil }
             .task(id: id) {
                 let html = await library.readableContent(
                     for: full.article, stored: full.content)
