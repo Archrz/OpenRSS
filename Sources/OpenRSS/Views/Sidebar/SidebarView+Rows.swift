@@ -4,6 +4,8 @@ extension SidebarView {
     @ViewBuilder
     var smartRows: some View {
         smartRow("All Articles", "tray.full", 0)
+        smartRow(
+            "Alerts", "bell", Library.alertsID, count: library.alertCount)
         smartRow("Today", "sun.max", Library.todayID)
         smartRow(
             "Unread", "circle.dotted", Library.unreadID,
@@ -62,8 +64,8 @@ extension SidebarView {
 
     var navigationOrder: [Int64] {
         [
-            0, Library.todayID, Library.unreadID, Library.digestID,
-            Library.starredID,
+            0, Library.alertsID, Library.todayID, Library.unreadID,
+            Library.digestID, Library.starredID,
         ]
             + sections.flatMap { section -> [Int64] in
                 let header =

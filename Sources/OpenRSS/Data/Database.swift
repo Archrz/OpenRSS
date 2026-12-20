@@ -48,6 +48,8 @@ final class Database {
         try addColumn(
             "starred", to: "articles", definition: "INTEGER NOT NULL DEFAULT 0")
         try addColumn(
+            "alert", to: "articles", definition: "INTEGER NOT NULL DEFAULT 0")
+        try addColumn(
             "folder", to: "feeds", definition: "TEXT NOT NULL DEFAULT ''")
         try addColumn(
             "custom_title", to: "feeds", definition: "TEXT NOT NULL DEFAULT ''")
@@ -62,7 +64,7 @@ final class Database {
     }
 
     private static let expectedColumns = [
-        ("articles", "starred"), ("feeds", "folder"), ("feeds", "custom_title"),
+        ("articles", "starred"), ("articles", "alert"), ("feeds", "folder"), ("feeds", "custom_title"),
         ("feeds", "notify"), ("feeds", "full_page"),
     ]
 

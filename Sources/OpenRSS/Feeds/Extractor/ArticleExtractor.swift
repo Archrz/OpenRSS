@@ -2,9 +2,7 @@ import Foundation
 
 enum ArticleExtractor {
     static func extract(from data: Data, title: String? = nil) -> String? {
-        let text =
-            String(data: data, encoding: .utf8) ?? String(
-                data: data, encoding: .isoLatin1) ?? ""
+        let text = decode(data)
         guard
             let document = try? XMLDocument(
                 xmlString: normalize(text),
@@ -27,6 +25,27 @@ enum ArticleExtractor {
                 .joined())
     }
 
+    static func decode(_ data: Data) -> String {
+        if let text = String(data: data, encoding: .utf8) { return text }
+        let head = String(decoding: data.prefix(2048), as: UTF8.self)
+        if let name = head.firstMatch(
+            of: #/charset\s*=\s*["']?([\w-]+)/#.ignoresCase())?.output.1
+        {
+            let encoding = CFStringConvertIANACharSetNameToEncoding(
+                String(name) as CFString)
+            if encoding != kCFStringEncodingInvalidId,
+                let text = String(
+                    data: data,
+                    encoding: String.Encoding(
+                        rawValue: CFStringConvertEncodingToNSStringEncoding(
+                            encoding)))
+            {
+                return text
+            }
+        }
+        return String(data: data, encoding: .windowsCP1252) ?? ""
+    }
+
     private static func normalize(_ html: String) -> String {
         let tags =
             "article|aside|header|footer|main|nav|section|figure|figcaption|picture|template|dialog|audio"
@@ -34,7 +53,7 @@ enum ArticleExtractor {
             html
             .replacingOccurrences(
                 of:
-                    #"(?is)<head\b.*?</head>|<script\b.*?</script>|<style\b.*?</style>|<noscript\b.*?</noscript>|<!--.*?-->"#,
+                    #"(?is)<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<head\b.*?</head>|<script\b.*?</script>|<style\b.*?</style>|<noscript\b.*?</noscript>|<!--.*?-->"#,
                 with: "", options: .regularExpression
             )
             .replacingOccurrences(

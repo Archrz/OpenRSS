@@ -353,4 +353,32 @@ final class ExtractorTests: XCTestCase {
         let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
         XCTAssertTrue(ArticleTidy.forReader(result).contains(code))
     }
+
+    func testLegacyEncodedPagesAreDecodedByTheirDeclaredCharset() throws {
+        let cases: [(String, String.Encoding, String)] = [
+            ("Shift_JIS", .shiftJIS, "吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。"),
+            ("windows-1251", .windowsCP1251, "Съешь ещё этих мягких французских булок, да выпей же чаю."),
+            ("EUC-KR", String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.EUC_KR.rawValue))), "다람쥐 헌 쳇바퀴에 타고파 그리고 또 하루가 간다."),
+        ]
+        for (charset, encoding, sentence) in cases {
+            let body = String(repeating: sentence + " ", count: 12)
+            let html = "<?xml version=\"1.0\" encoding=\"\(charset)\"?><!DOCTYPE html><html><head><meta charset=\"\(charset)\"></head><body><article><p>\(body)</p><p>\(body)</p></article></body></html>"
+            let data = try XCTUnwrap(html.data(using: encoding), charset)
+            let result = try XCTUnwrap(ArticleExtractor.extract(from: data), charset)
+            XCTAssertTrue(result.contains(sentence), charset)
+        }
+    }
+
+    func testSectionHeadingsWrittenAsH1DoNotDeleteTheArticle() throws {
+        let html = """
+            <html><body><main><h1>The Chosen Story Title</h1><article>\
+            <p>\(Self.storyText)</p><h1>A Section Heading Inside</h1><p>\(Self.storyText) more</p>\
+            <h1>Another Section Heading Here</h1><p>\(Self.storyText) last</p></article></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("more"))
+        XCTAssertTrue(result.contains("last"))
+    }
 }

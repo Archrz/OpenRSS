@@ -197,3 +197,27 @@ final class SavedPagesTests: XCTestCase {
     }
 }
 
+@MainActor
+final class AlertInboxTests: XCTestCase {
+    func testMatchingNewArticlesLandInTheAlertsInbox() async throws {
+        UserDefaults.standard.set("outage, breach", forKey: Prefs.alertWordsKey)
+        defer { UserDefaults.standard.removeObject(forKey: Prefs.alertWordsKey) }
+        var items = [article("https://a.test/1", "Old news")]
+        let library = Library(databaseURL: try tempDir().appendingPathComponent("a.db")) {
+            _ in FetchResult(title: "A", articles: items)
+        }
+        _ = await library.addFeed("https://a.test/feed")
+        items += [
+            article("https://a.test/2", "Major OUTAGE hits cloud"),
+            article("https://a.test/3", "Nice weather"),
+        ]
+        await library.refreshAll()
+        XCTAssertEqual(library.alertCount, 1)
+        library.selectedFeed = Library.alertsID
+        XCTAssertEqual(library.visibleArticles.map(\.title), ["Major OUTAGE hits cloud"])
+        XCTAssertEqual(library.title, "Alerts")
+        library.setRead(library.articles[0].id, true)
+        XCTAssertEqual(library.alertCount, 0)
+    }
+}
+

@@ -54,9 +54,7 @@ extension ArticleExtractor {
 
     static func pageTitles(in data: Data) -> (display: String, heading: String?)
     {
-        let text =
-            String(data: data, encoding: .utf8) ?? String(
-                data: data, encoding: .isoLatin1) ?? ""
+        let text = decode(data)
         func find(_ patterns: String...) -> String {
             for pattern in patterns {
                 if let match = try? Regex(pattern).ignoresCase().firstMatch(

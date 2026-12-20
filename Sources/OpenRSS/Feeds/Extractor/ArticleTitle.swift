@@ -44,7 +44,14 @@ extension ArticleExtractor {
                 top = parent
                 if paragraphLength(parent) >= minimumLength { break }
             }
-            top.detach()
+            let heading = letters(later.stringValue ?? "")
+            let inside = letters(top.stringValue ?? "")
+            if let found = inside.range(of: heading),
+                inside.distance(from: inside.startIndex, to: found.lowerBound)
+                    < 150
+            {
+                top.detach()
+            }
         }
     }
 

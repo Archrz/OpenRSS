@@ -10,6 +10,7 @@ final class Library {
     var unread: [Int64: Int] = [:]
     var failures: [Int64: String] = [:]
     var articleTotal = 0
+    var alertCount = 0
     var isRefreshing = false
     var showingReadURL = false
     var lastRefreshed: Date?
@@ -48,11 +49,12 @@ final class Library {
     static let todayID: Int64 = -2
     static let unreadID: Int64 = -3
     static let digestID: Int64 = -4
+    static let alertsID: Int64 = -5
     static let folderBase: Int64 = -100
 
     private static let smartTitles = [
         starredID: "Starred", todayID: "Today", unreadID: "Unread",
-        digestID: "Digest",
+        digestID: "Digest", alertsID: "Alerts",
     ]
 
     static func folderID(_ index: Int) -> Int64 { folderBase - Int64(index) }
@@ -170,6 +172,7 @@ final class Library {
         case 1...: return ("a.feed_id = ?", [id])
         case Library.starredID: return ("a.starred = 1", [])
         case Library.unreadID: return ("a.read = 0", [])
+        case Library.alertsID: return ("a.alert = 1", [])
         case Library.digestID:
             return ("a.read = 0 AND a.pub_date >= ?", [cutoff])
         case ...Library.folderBase:
@@ -201,6 +204,10 @@ final class Library {
                 "SELECT feed_id, count(*) FROM articles WHERE read = 0 GROUP BY feed_id"
             ) { ($0.int(0), Int($0.int(1))) }) ?? []
         unread = Dictionary(uniqueKeysWithValues: counts)
+        alertCount = Int(
+            (try? db.query(
+                "SELECT count(*) FROM articles WHERE alert = 1 AND read = 0"
+            ) { $0.int(0) }.first) ?? 0)
         articleTotal = Int(
             (try? db.query("SELECT count(*) FROM articles") { $0.int(0) }.first)
                 ?? 0)

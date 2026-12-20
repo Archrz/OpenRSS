@@ -124,17 +124,19 @@ extension Library {
                     [fetched.title, feed.id])
             }
             for article in fetched.articles where !article.link.isEmpty {
+                let summary = summarize(article.content)
+                let text = "\(article.title) \(summary)".lowercased()
+                let alert = known > 0 && alertWords.contains(where: text.contains)
                 try db.run(
                     """
-                    INSERT OR IGNORE INTO articles(feed_id, link, title, author, author_email, pub_date, summary, content, fetched_at)
-                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT OR IGNORE INTO articles(feed_id, link, title, author, author_email, pub_date, summary, content, fetched_at, alert)
+                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     [
                         feed.id, article.link, article.title, article.author,
                         article.authorEmail,
                         article.pubDate?.sqlText ?? "",
-                        summarize(article.content), article.content,
-                        now,
+                        summary, article.content, now, alert ? 1 : 0,
                     ]
                 )
                 if db.changes > 0, known > 0 {
@@ -142,11 +144,7 @@ extension Library {
                     if added.firstTitle.isEmpty {
                         added.firstTitle = article.title
                     }
-                    let text = "\(article.title) \(summarize(article.content))"
-                        .lowercased()
-                    if alertWords.contains(where: text.contains) {
-                        added.alerts.append(article.title)
-                    }
+                    if alert { added.alerts.append(article.title) }
                 }
             }
             try db.run(

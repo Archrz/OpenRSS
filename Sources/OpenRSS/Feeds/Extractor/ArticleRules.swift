@@ -3,7 +3,7 @@ import Foundation
 extension ArticleExtractor {
     @TaskLocal static var lenient = false
     static var minimumLength: Int { lenient ? 80 : 300 }
-    static let version = 4
+    static let version = 5
 
     static let browserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
