@@ -228,3 +228,26 @@ final class AlertInboxTests: XCTestCase {
     }
 }
 
+final class SearchOperatorTests: XCTestCase {
+    @MainActor
+    func testPlusAndMinusReachTheDatabaseQuery() async throws {
+        let items = [
+            article("https://s.test/1", "Android CVE patched"),
+            article("https://s.test/2", "Android news"),
+            article("https://s.test/3", "Android CVE hits Windows"),
+        ]
+        let library = Library(databaseURL: try tempDir().appendingPathComponent("s.db")) {
+            _ in FetchResult(title: "S", articles: items)
+        }
+        _ = await library.addFeed("https://s.test/feed")
+        library.query = "cve+android -windows"
+        library.search()
+        XCTAssertEqual(library.results.map(\.article.title), ["Android CVE patched"])
+    }
+        XCTAssertEqual(library.searchPrompt, "Search all articles")
+        library.selectedFeed = Library.starredID
+        XCTAssertEqual(library.searchPrompt, "Search Starred")
+        library.search()
+        XCTAssertTrue(library.results.isEmpty)
+}
+

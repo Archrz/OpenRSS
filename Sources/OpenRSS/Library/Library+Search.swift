@@ -17,19 +17,27 @@ extension Library {
             results = []
             return
         }
-        let match = words.map {
-            "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        func quoted(_ word: String) -> String {
+            "\"" + word.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
-        .joined(separator: " OR ")
+        let excluded = exclusions(in: query)
+        let match =
+            "("
+            + words.map {
+                "(" + $0.split(separator: "+").map { quoted(String($0)) }
+                    .joined(separator: " AND ") + ")"
+            }.joined(separator: " OR ") + ")"
+            + excluded.map { " NOT " + quoted($0) }.joined()
+        let scope = scope(for: selectedFeed)
         let candidates =
             (try? db.query(
                 """
                 SELECT \(Article.columns), a.content FROM articles_fts
                 JOIN articles a ON a.id = articles_fts.rowid
                 JOIN feeds f ON f.id = a.feed_id
-                WHERE articles_fts MATCH ? ORDER BY bm25(articles_fts)
+                WHERE articles_fts MATCH ? AND \(scope.sql) ORDER BY bm25(articles_fts)
                 """,
-                [match]
+                [match] + scope.args
             ) { (row) -> (article: Article, text: String) in
                 let article = Article(row: row)
                 return (
@@ -37,6 +45,6 @@ extension Library {
                     text: "\(article.title) \(article.summary) \(row.text(9))"
                 )
             }) ?? []
-        results = rank(candidates, keywords: words)
+        results = rank(candidates, keywords: words, excluding: excluded)
     }
 }

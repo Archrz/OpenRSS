@@ -9,7 +9,7 @@ struct SearchField: View {
 
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Search all articles", text: $library.query)
+            TextField(library.searchPrompt, text: $library.query)
                 .textFieldStyle(.plain)
                 .focused($focused)
             if !library.query.isEmpty {

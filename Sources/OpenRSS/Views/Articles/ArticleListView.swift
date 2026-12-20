@@ -30,8 +30,6 @@ struct ArticleListView: View {
         .background(Style.pane)
         .safeAreaInset(edge: .top) { header }
         .overlay { emptyState }
-        .navigationTitle(library.title)
-        .navigationSubtitle(subtitle)
     }
 
     private var header: some View {

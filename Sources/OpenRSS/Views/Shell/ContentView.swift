@@ -56,7 +56,7 @@ struct ContentView: View {
                 await library.refreshAll()
             }
         }
-        .task(id: library.query) {
+        .task(id: "\(library.query)|\(library.selectedFeed)") {
             do { try await Task.sleep(for: .milliseconds(150)) } catch {
                 return
             }

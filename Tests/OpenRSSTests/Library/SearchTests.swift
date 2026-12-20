@@ -30,4 +30,24 @@ final class SearchTests: XCTestCase {
         XCTAssertFalse(fuzzyMatches("zzz", "Theme: dark"))
         XCTAssertTrue(fuzzyMatches("", "anything"))
     }
+
+    func testPlusRequiresAllAndMinusExcludes() {
+        XCTAssertEqual(keywords(in: "cve+android -windows"), ["cve+android"])
+        XCTAssertEqual(exclusions(in: "cve+android -windows"), ["windows"])
+        let row = { (id: Int64, text: String) in
+            (
+                article: Article(
+                    id: id, feedTitle: "", link: "", title: "", author: "",
+                    pubDate: nil,
+                    summary: "", read: false, starred: false), text: text
+            )
+        }
+        let ranked = rank(
+            [
+                row(1, "Android CVE fixed"), row(2, "Android news"),
+                row(3, "Android CVE on Windows"),
+            ],
+            keywords: ["cve+android"], excluding: ["windows"])
+        XCTAssertEqual(ranked.map(\.article.id), [1])
+    }
 }

@@ -119,8 +119,13 @@ final class Library {
         Set(feeds.map(\.folder).filter { !$0.isEmpty }).sorted()
     }
 
-    var title: String {
-        if isSearching { return "Search" }
+    var title: String { isSearching ? "Search" : scopeName }
+
+    var searchPrompt: String {
+        selectedFeed == 0 ? "Search all articles" : "Search \(scopeName)"
+    }
+
+    var scopeName: String {
         if let smart = Library.smartTitles[selectedFeed] { return smart }
         if let folder = folderName(for: selectedFeed) { return folder }
         return feeds.first { $0.id == selectedFeed }?.title ?? "All Articles"
