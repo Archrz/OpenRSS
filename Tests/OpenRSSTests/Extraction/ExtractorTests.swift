@@ -381,4 +381,15 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("more"))
         XCTAssertTrue(result.contains("last"))
     }
+
+    func testWrapperAroundTheArticleHeadingIsNeverAnAd() throws {
+        let html = """
+            <html><body><main><div class="inner ad-layout"><article><h1>The Chosen Story Title</h1>\
+            <pre>\(String(repeating: "code line here\n", count: 20))</pre><p>\(Self.storyText)</p><p>\(Self.storyText) more</p></article></div></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("real sentence"))
+    }
 }

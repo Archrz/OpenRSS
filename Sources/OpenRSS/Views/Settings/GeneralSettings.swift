@@ -33,7 +33,7 @@ extension SettingsView {
             $mutedWords)
         wordsBox(
             "Alert Words",
-            "Notify when a new article in any feed has these words in the title or summary. Separate with commas.",
+            "Notify when a new article in any feed has these words in the title or summary. Separate with commas; join words with + to require all of them, like android+cve.",
             $alertWords, onEdit: Notifier.requestAuthorization)
     }
 

@@ -15,13 +15,10 @@ struct ArticleListView: View {
                 rows(library.visibleArticles)
             } else {
                 ForEach(library.daySections, id: \.title) { section in
-                    Text(section.title)
-                        .font(.ui(12, .semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
-                        .selectionDisabled()
-                        .listRowSeparator(.hidden)
-                    rows(section.articles)
+                    sectionHeader(section)
+                    if !library.isCollapsed(section.title) {
+                        rows(section.articles)
+                    }
                 }
             }
         }
@@ -117,6 +114,49 @@ struct ArticleListView: View {
         if library.isSearching { return "\(library.results.count) results" }
         return library.unreadCount == 0
             ? "All read" : "\(library.unreadCount) unread"
+    }
+
+    @ViewBuilder
+    private func sectionHeader(_ section: (title: String, articles: [Article]))
+        -> some View
+    {
+        let title = Text(section.title)
+            .font(.ui(12, .semibold))
+            .foregroundStyle(.secondary)
+        if library.selectedFeed == Library.digestID {
+            let collapsed = library.isCollapsed(section.title)
+            Button {
+                if collapsed {
+                    library.collapsedDigest.remove(section.title)
+                } else {
+                    library.collapsedDigest.insert(section.title)
+                }
+            } label: {
+                HStack(spacing: Style.space4) {
+                    Image(systemName: collapsed ? "chevron.right" : "chevron.down")
+                        .font(.ui(9, .semibold)).frame(width: 12)
+                    title.lineLimit(1)
+                    Spacer()
+                    Text("\(section.articles.count)").font(.ui(11))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+            .selectionDisabled()
+            .listRowSeparator(.hidden)
+            .contextMenu {
+                Button("Collapse All") {
+                    library.collapsedDigest = Set(
+                        library.daySections.map(\.title))
+                }
+                Button("Expand All") { library.collapsedDigest = [] }
+            }
+        } else {
+            title.padding(.top, 8).selectionDisabled()
+                .listRowSeparator(.hidden)
+        }
     }
 
     private func rows(_ articles: [Article]) -> some View {

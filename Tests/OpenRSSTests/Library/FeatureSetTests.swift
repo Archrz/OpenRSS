@@ -200,6 +200,13 @@ final class SavedPagesTests: XCTestCase {
 @MainActor
 final class AlertInboxTests: XCTestCase {
     func testMatchingNewArticlesLandInTheAlertsInbox() async throws {
+    func testPlusRequiresEveryWord() {
+        let entries = ["android+cve", "c++"]
+        XCTAssertTrue(Prefs.matches(entries, in: "new cve hits android phones"))
+        XCTAssertFalse(Prefs.matches(entries, in: "android news and ios patches"))
+        XCTAssertTrue(Prefs.matches(entries, in: "why c++ still wins"))
+    }
+
         UserDefaults.standard.set("outage, breach", forKey: Prefs.alertWordsKey)
         defer { UserDefaults.standard.removeObject(forKey: Prefs.alertWordsKey) }
         var items = [article("https://a.test/1", "Old news")]

@@ -126,7 +126,7 @@ extension Library {
             for article in fetched.articles where !article.link.isEmpty {
                 let summary = summarize(article.content)
                 let text = "\(article.title) \(summary)".lowercased()
-                let alert = known > 0 && alertWords.contains(where: text.contains)
+                let alert = known > 0 && Prefs.matches(alertWords, in: text)
                 try db.run(
                     """
                     INSERT OR IGNORE INTO articles(feed_id, link, title, author, author_email, pub_date, summary, content, fetched_at, alert)

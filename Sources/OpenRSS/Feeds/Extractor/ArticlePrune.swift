@@ -53,6 +53,8 @@ extension ArticleExtractor {
                 && !label.contains("hyperlink"))
         if labelled
             && (paragraphLength(element) < 1200
+                && (element.attribute(forName: "data-title-path") == nil
+                    || paragraphLength(element) * 4 < element.trimmedText.count)
                 || (!words.isDisjoint(with: ["comments", "comment"])
                     && element.attribute(forName: "data-title-path") == nil))
         {

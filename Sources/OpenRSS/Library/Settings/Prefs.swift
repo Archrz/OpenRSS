@@ -68,4 +68,13 @@ enum Prefs {
         UserDefaults.standard.object(forKey: browserFallbackKey) as? Bool
             ?? Default.browserFallback
     }
+
+    static func matches(_ entries: [String], in text: String) -> Bool {
+        entries.contains { entry in
+            let parts = entry.components(separatedBy: "+")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            return parts.contains("")
+                ? text.contains(entry) : parts.allSatisfy(text.contains)
+        }
+    }
 }

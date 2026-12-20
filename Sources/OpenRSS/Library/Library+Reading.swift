@@ -86,8 +86,14 @@ extension Library {
         }
     }
 
+    func isCollapsed(_ section: String) -> Bool {
+        selectedFeed == Library.digestID && collapsedDigest.contains(section)
+    }
+
     var displayOrder: [Article] {
-        isSearching ? visibleArticles : daySections.flatMap(\.articles)
+        isSearching
+            ? visibleArticles
+            : daySections.filter { !isCollapsed($0.title) }.flatMap(\.articles)
     }
 
     func markRead(ids: [Int64]) {
