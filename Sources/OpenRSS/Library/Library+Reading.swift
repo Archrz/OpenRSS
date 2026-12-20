@@ -131,7 +131,9 @@ extension Library {
 
     func clearArticles() {
         selectedArticle = nil
-        try? db.run("DELETE FROM articles WHERE starred = 0")
+        try? db.run(
+            "DELETE FROM articles WHERE starred = 0 AND feed_id NOT IN (SELECT id FROM feeds WHERE url = ?)",
+            [Library.savedURL])
         results = []
         loadArticles()
     }
@@ -179,3 +181,69 @@ extension Library {
             + "<p class=\"meta\">The full article couldn’t be loaded here. Use Open in Browser to read the rest.</p>"
     }
 }
+extension Library {
+    static let savedURL = "openrss://saved"
+
+    func readArticle(_ input: String) async -> String? {
+        var url = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !url.contains("://") { url = "https://" + url }
+        guard FeedURL.isWeb(url) else { return FeedError.badURL.errorDescription }
+        if let known = savedArticleID(link: url) {
+            openSaved(known)
+            return nil
+        }
+        let fetched = await ArticleExtractor.$lenient.withValue(true) {
+            await ArticleExtractor.fetchPage(url)
+        }
+        guard let page = fetched else {
+            return "Couldn't find an article to read at that address."
+        }
+        let title =
+            page.pageTitle.isEmpty
+            ? (URL(string: url)?.host ?? url) : page.pageTitle
+        guard let id = saveArticle(link: url, title: title, html: page.html)
+        else { return "Couldn't save the article." }
+        openSaved(id)
+        return nil
+    }
+
+    func saveArticle(link: String, title: String, html: String) -> Int64? {
+        do {
+            try db.run(
+                "INSERT OR IGNORE INTO feeds(url, title) VALUES(?, ?)",
+                [Library.savedURL, "Saved Pages"])
+            guard
+                let feed = try db.query(
+                    "SELECT id FROM feeds WHERE url = ?", [Library.savedURL]
+                ) { $0.int(0) }.first
+            else { return nil }
+            let now = Date().sqlText
+            try db.run(
+                """
+                INSERT OR IGNORE INTO articles(feed_id, link, title, pub_date, summary, content, fetched_at, full)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    feed, link, title, now, summarize(html), html, now,
+                    ArticleExtractor.version,
+                ])
+        } catch { return nil }
+        return savedArticleID(link: link)
+    }
+
+    private func savedArticleID(link: String) -> Int64? {
+        try? db.query(
+            "SELECT a.id FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE f.url = ? AND a.link = ?",
+            [Library.savedURL, link]
+        ) { $0.int(0) }.first
+    }
+
+    private func openSaved(_ id: Int64) {
+        reload()
+        if let feed = feeds.first(where: { $0.url == Library.savedURL }) {
+            selectedFeed = feed.id
+        }
+        selectedArticle = id
+    }
+}
+

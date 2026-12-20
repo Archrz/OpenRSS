@@ -28,6 +28,8 @@ struct OpenRSSApp: App {
             CommandGroup(after: .newItem) {
                 Button("Refresh All") { Task { await library.refreshAll() } }
                     .keyboardShortcut("r")
+                Button("Read Article from URL…") { library.showingReadURL = true }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
             }
         }
 

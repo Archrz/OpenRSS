@@ -1,7 +1,8 @@
 import Foundation
 
 extension ArticleExtractor {
-    static let minimumLength = 300
+    @TaskLocal static var lenient = false
+    static var minimumLength: Int { lenient ? 80 : 300 }
     static let version = 4
 
     static let browserAgent =

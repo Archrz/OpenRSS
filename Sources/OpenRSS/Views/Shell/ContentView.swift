@@ -10,6 +10,7 @@ struct ContentView: View {
     @AppStorage("listWidth") private var listWidth = 300.0
 
     var body: some View {
+        @Bindable var library = library
         HStack(spacing: 0) {
             if showSidebar {
                 SidebarView()
@@ -40,6 +41,7 @@ struct ContentView: View {
                 ))
         }
         .font(.ui())
+        .sheet(isPresented: $library.showingReadURL) { ReadURLSheet() }
         .background {
             Button("Toggle Sidebar") { showSidebar.toggle() }
                 .keyboardShortcut("\\", modifiers: .command)

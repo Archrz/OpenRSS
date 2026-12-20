@@ -137,3 +137,63 @@ final class FeatureSetTests: XCTestCase {
         }
     }
 }
+@MainActor
+final class SavedPagesTests: XCTestCase {
+    private func library() throws -> (Library, Counter) {
+        let counter = Counter()
+        let library = Library(databaseURL: try tempDir().appendingPathComponent("a.db")) {
+            feed in
+            counter.urls.append(feed.url)
+            return empty()
+        }
+        return (library, counter)
+    }
+
+    final class Counter: @unchecked Sendable { var urls: [String] = [] }
+
+    func testSavedArticleIsStoredOnceAndOpened() async throws {
+        let (library, _) = try library()
+        let first = try XCTUnwrap(
+            library.saveArticle(link: "https://a.test/post", title: "Post", html: "<p>Hello world</p>"))
+        let again = try XCTUnwrap(
+            library.saveArticle(link: "https://a.test/post", title: "Post", html: "<p>Hello world</p>"))
+        XCTAssertEqual(first, again)
+        let error = await library.readArticle("https://a.test/post")
+        XCTAssertNil(error)
+        XCTAssertEqual(library.selectedArticle, first)
+        XCTAssertEqual(library.title, "Saved Pages")
+        XCTAssertEqual(library.visibleArticles.map(\.title), ["Post"])
+    }
+
+    func testSavedPagesAreNotRefreshedExportedOrCleared() async throws {
+        let (library, counter) = try library()
+        _ = await library.addFeed("https://a.test/feed")
+        _ = library.saveArticle(link: "https://a.test/post", title: "Post", html: "<p>Hello</p>")
+        counter.urls = []
+        await library.refreshAll()
+        XCTAssertEqual(counter.urls, ["https://a.test/feed"])
+        XCTAssertFalse(library.exportOPML().contains("openrss://"))
+        library.clearArticles()
+        library.selectedFeed = try XCTUnwrap(
+            library.feeds.first { $0.url == Library.savedURL }).id
+        XCTAssertEqual(library.articles.count, 1)
+    }
+
+    func testBadAddressIsRejected() async throws {
+        let (library, _) = try library()
+        let error = await library.readArticle("ftp://a.test/x")
+        XCTAssertNotNil(error)
+    }
+
+    func testPageTitlesPreferMetaThenHeadingThenTitleTag() {
+        let html = #"<html><head><title>Post | Site</title><meta property="og:title" content="Post &amp; More"></head><body><h1>The <em>Post</em></h1></body></html>"#
+        let titles = ArticleExtractor.pageTitles(in: Data(html.utf8))
+        XCTAssertEqual(titles.display, "Post & More")
+        XCTAssertEqual(titles.heading, "Post & More")
+        let bare = ArticleExtractor.pageTitles(
+            in: Data(#"<head><title>Only Title</title></head>"#.utf8))
+        XCTAssertEqual(bare.display, "Only Title")
+        XCTAssertNil(bare.heading)
+    }
+}
+

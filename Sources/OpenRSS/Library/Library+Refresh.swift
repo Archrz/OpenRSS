@@ -34,7 +34,9 @@ extension Library {
         defer { isRefreshing = false }
 
         let now = Date()
-        let due = feeds.filter { (backoff[$0.id] ?? .distantPast) <= now }
+        let due = feeds.filter {
+            FeedURL.isWeb($0.url) && (backoff[$0.id] ?? .distantPast) <= now
+        }
         let fetch = fetcher
         await Library.slidingWindow(
             due, limit: maxConcurrentFetches,

@@ -40,7 +40,7 @@ extension Library {
     }
 
     func exportOPML() -> String {
-        OPMLReader.document(for: feeds)
+        OPMLReader.document(for: feeds.filter { FeedURL.isWeb($0.url) })
     }
 }
 

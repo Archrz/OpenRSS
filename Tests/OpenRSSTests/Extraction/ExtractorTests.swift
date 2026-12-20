@@ -332,4 +332,15 @@ final class ExtractorTests: XCTestCase {
         let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
         XCTAssertTrue(result.contains("real sentence"))
     }
+
+    func testShortPageIsReadableOnlyWhenAskedForExplicitly() throws {
+        let html = """
+            <html><body><div class="post"><h1>Tiny Post</h1><p>A short note of about one hundred and fifty characters, which is real writing but too brief for feeds.</p></div></body></html>
+            """
+        XCTAssertNil(ArticleExtractor.extract(from: Data(html.utf8)))
+        let result = ArticleExtractor.$lenient.withValue(true) {
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Tiny Post")
+        }
+        XCTAssertTrue(try XCTUnwrap(result).contains("short note"))
+    }
 }

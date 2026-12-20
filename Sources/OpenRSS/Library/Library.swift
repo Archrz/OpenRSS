@@ -11,6 +11,7 @@ final class Library {
     var failures: [Int64: String] = [:]
     var articleTotal = 0
     var isRefreshing = false
+    var showingReadURL = false
     var lastRefreshed: Date?
     var unreadOnly = false
     var savedSearches: [String] =
