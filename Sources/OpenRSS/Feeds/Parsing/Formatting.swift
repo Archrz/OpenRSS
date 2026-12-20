@@ -48,49 +48,42 @@ extension String {
 extension String {
     private static let namedEntities = [
         "nbsp": "\u{A0}", "lt": "<", "gt": ">", "quot": "\"", "apos": "'",
-        "amp": "&", "ndash": "–", "mdash": "—", "hellip": "…",
-        "lsquo": "‘", "rsquo": "’", "ldquo": "“", "rdquo": "”",
-        "copy": "©", "reg": "®", "trade": "™", "laquo": "«", "raquo": "»",
-        "middot": "·", "bull": "•", "euro": "€", "times": "×", "rarr": "→",
-        "larr": "←", "deg": "°", "aacute": "á", "eacute": "é", "iacute": "í",
-        "oacute": "ó", "uacute": "ú", "agrave": "à", "egrave": "è",
-        "auml": "ä", "ouml": "ö", "uuml": "ü", "ntilde": "ñ", "oslash": "ø",
-        "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{AD}", "thinsp": "\u{2009}",
-        "ensp": "\u{2002}", "emsp": "\u{2003}", "aring": "å", "ccedil": "ç", "szlig": "ß",
+        "amp": "&", "ndash": "–", "mdash": "—", "hellip": "…", "lsquo": "‘",
+        "rsquo": "’", "ldquo": "“", "rdquo": "”", "copy": "©", "reg": "®",
+        "trade": "™", "laquo": "«", "raquo": "»", "middot": "·", "bull": "•",
+        "euro": "€", "times": "×", "rarr": "→", "larr": "←", "deg": "°",
+        "aacute": "á", "eacute": "é", "iacute": "í", "oacute": "ó",
+        "uacute": "ú", "agrave": "à", "egrave": "è", "auml": "ä", "ouml": "ö",
+        "uuml": "ü", "ntilde": "ñ", "oslash": "ø", "aring": "å",
+        "ccedil": "ç", "szlig": "ß", "zwnj": "\u{200C}", "zwj": "\u{200D}",
+        "shy": "\u{AD}", "thinsp": "\u{2009}",
     ]
 
     var entitiesDecoded: String {
-        guard contains("&") else { return self }
-        var result = ""
-        var rest = self[...]
-        let pattern = #/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#
-        while let match = rest.firstMatch(of: pattern) {
-            result += rest[..<match.range.lowerBound]
+        replacing(#/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#) { match in
             let name = String(match.output.1)
-            var decoded: String?
-            if name.hasPrefix("#") {
-                let digits = name.dropFirst()
-                let code =
-                    digits.first == "x" || digits.first == "X"
-                    ? UInt32(digits.dropFirst(), radix: 16)
-                    : UInt32(digits)
-                decoded = code.flatMap(Unicode.Scalar.init).map(String.init)
-            } else {
-                decoded = Self.namedEntities[name]
+            guard name.hasPrefix("#") else {
+                return Self.namedEntities[name] ?? String(match.output.0)
             }
-            result += decoded ?? String(rest[match.range])
-            rest = rest[match.range.upperBound...]
+            let digits = name.dropFirst()
+            let code =
+                digits.first?.lowercased() == "x"
+                ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
+            return code.flatMap(Unicode.Scalar.init).map(String.init)
+                ?? String(match.output.0)
         }
-        return result + rest
+    }
+
+    var plainText: String {
+        replacingOccurrences(
+            of: "<[^>]*>", with: " ", options: .regularExpression
+        ).entitiesDecoded.replacingOccurrences(
+            of: #"\s+"#, with: " ", options: .regularExpression
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
 func summarize(_ html: String, limit: Int = 220) -> String {
-    let text = html.replacingOccurrences(
-        of: "<[^>]*>", with: " ", options: .regularExpression
-    ).entitiesDecoded.replacingOccurrences(
-        of: #"\s+"#, with: " ", options: .regularExpression
-    )
-    .trimmingCharacters(in: .whitespaces)
+    let text = html.plainText
     return text.count > limit ? String(text.prefix(limit)) + "…" : text
 }

@@ -343,4 +343,14 @@ final class ExtractorTests: XCTestCase {
         }
         XCTAssertTrue(try XCTUnwrap(result).contains("short note"))
     }
+
+    func testCodeBlocksKeepTheirIndentationAndLineBreaks() throws {
+        let code = "def f(x):\n    if x:\n        return 1\n    return 0"
+        let html = """
+            <html><body><article><p>\(Self.storyText)</p><pre><code class="language-python">\(code)</code></pre>\
+            <p>\(Self.storyText) more</p></article></body></html>
+            """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(ArticleTidy.forReader(result).contains(code))
+    }
 }

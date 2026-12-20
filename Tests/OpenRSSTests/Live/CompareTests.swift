@@ -33,9 +33,7 @@ final class CompareTests: XCTestCase {
                     contentsOf: URL(fileURLWithPath: "\(dir)/html/\(entry.i).html"))
             else { continue }
             let html = ArticleExtractor.extract(from: data, title: entry.title)
-            let ours = (html ?? "").replacingOccurrences(
-                of: "<[^>]*>", with: " ", options: .regularExpression
-            ).entitiesDecoded
+            let ours = (html ?? "").plainText
             if ProcessInfo.processInfo.environment["COMPARE_DUMP"]?
                 .split(separator: ",").contains(Substring("\(entry.i)")) == true
             {

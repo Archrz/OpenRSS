@@ -5,6 +5,7 @@ struct ReaderView: View {
     @Environment(Library.self) private var library
     @State private var loaded: (id: Int64, html: String)?
     @State private var showOriginal = false
+    @State private var copiedLink = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,8 +54,16 @@ struct ReaderView: View {
             .foregroundStyle(.secondary)
             .help("More")
             if let url = link {
-                BarButton(icon: "link", help: "Copy Link") {
+                BarButton(
+                    icon: copiedLink ? "checkmark" : "link",
+                    help: copiedLink ? "Copied" : "Copy Link"
+                ) {
                     article?.copyLink()
+                    withAnimation { copiedLink = true }
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        withAnimation { copiedLink = false }
+                    }
                 }
                 ShareLink(item: url) {
                     Image(systemName: "square.and.arrow.up").font(.ui(13))

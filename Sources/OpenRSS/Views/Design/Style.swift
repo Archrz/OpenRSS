@@ -58,6 +58,7 @@ struct BarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.ui(13))
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }

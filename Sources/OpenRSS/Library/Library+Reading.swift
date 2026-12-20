@@ -208,24 +208,19 @@ extension Library {
     }
 
     func saveArticle(link: String, title: String, html: String) -> Int64? {
+        let now = Date().sqlText
         do {
             try db.run(
                 "INSERT OR IGNORE INTO feeds(url, title) VALUES(?, ?)",
                 [Library.savedURL, "Saved Pages"])
-            guard
-                let feed = try db.query(
-                    "SELECT id FROM feeds WHERE url = ?", [Library.savedURL]
-                ) { $0.int(0) }.first
-            else { return nil }
-            let now = Date().sqlText
             try db.run(
                 """
                 INSERT OR IGNORE INTO articles(feed_id, link, title, pub_date, summary, content, fetched_at, full)
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                SELECT id, ?, ?, ?, ?, ?, ?, ? FROM feeds WHERE url = ?
                 """,
                 [
-                    feed, link, title, now, summarize(html), html, now,
-                    ArticleExtractor.version,
+                    link, title, now, summarize(html), html, now,
+                    ArticleExtractor.version, Library.savedURL,
                 ])
         } catch { return nil }
         return savedArticleID(link: link)

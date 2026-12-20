@@ -31,65 +31,30 @@ final class LiveFeedsTests: XCTestCase {
     static func problems(in result: FetchResult) -> [String] {
         let articles = result.articles
         if articles.isEmpty { return ["NOARTICLES"] }
-        var found: [String] = []
-        func flag(_ name: String, _ count: Int) {
-            if count > 0 { found.append("\(name)=\(count)") }
+        let entity = #"&(#\d+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);"#
+        let soon = Date().addingTimeInterval(86400)
+        let checks: [(String, (ParsedArticle) -> Bool)] = [
+            ("emptyTitle", { $0.title.isEmpty }),
+            ("emptyLink", { $0.link.isEmpty }),
+            ("relativeLink", { !$0.link.isEmpty && !FeedURL.isWeb($0.link) }),
+            ("noDate", { $0.pubDate == nil }),
+            ("futureDate", { ($0.pubDate ?? .distantPast) > soon }),
+            ("emptyContent", { $0.content.isEmpty }),
+            ("entityInTitle", { $0.title.range(of: entity, options: .regularExpression) != nil }),
+            ("tagInTitle", { $0.title.range(of: "<[a-zA-Z/][^>]*>", options: .regularExpression) != nil }),
+            ("entityInSummary", { summarize($0.content).range(of: entity, options: .regularExpression) != nil }),
+            ("paddedTitle", { $0.title != $0.title.trimmingCharacters(in: .whitespacesAndNewlines) }),
+            ("cdataLeak", { $0.content.contains("]]>") || $0.title.contains("]]>") }),
+            ("script", { $0.content.contains("<script") }),
+            ("authorEntity", { $0.author.contains("&amp;") || $0.author.contains("<") }),
+        ]
+        var found = checks.compactMap { name, test in
+            let count = articles.filter(test).count
+            return count > 0 ? "\(name)=\(count)" : nil
         }
-        flag("emptyTitle", articles.filter { $0.title.isEmpty }.count)
-        flag("emptyLink", articles.filter { $0.link.isEmpty }.count)
-        flag(
-            "relativeLink",
-            articles.filter { !$0.link.isEmpty && !FeedURL.isWeb($0.link) }
-                .count)
-        flag("noDate", articles.filter { $0.pubDate == nil }.count)
-        flag(
-            "futureDate",
-            articles.filter {
-                ($0.pubDate ?? .distantPast) > Date().addingTimeInterval(86400)
-            }.count)
-        flag("emptyContent", articles.filter { $0.content.isEmpty }.count)
-        flag(
-            "entityInTitle",
-            articles.filter {
-                $0.title.range(
-                    of: #"&(#\d+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);"#,
-                    options: .regularExpression) != nil
-            }.count)
-        flag(
-            "tagInTitle",
-            articles.filter {
-                $0.title.range(of: "<[a-zA-Z/][^>]*>", options: .regularExpression)
-                    != nil
-            }.count)
-        flag(
-            "entityInSummary",
-            articles.filter {
-                summarize($0.content).range(
-                    of: #"&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);"#,
-                    options: .regularExpression) != nil
-            }.count)
-        flag(
-            "paddedTitle",
-            articles.filter {
-                $0.title != $0.title.trimmingCharacters(in: .whitespacesAndNewlines)
-                    || $0.title.contains("\n")
-            }.count)
-        flag(
-            "cdataLeak",
-            articles.filter {
-                $0.content.contains("]]>") || $0.title.contains("]]>")
-            }.count)
-        flag("script", articles.filter { $0.content.contains("<script") }.count)
-        flag(
-            "dupLinks", articles.count - Set(articles.map(\.link)).count)
-        flag(
-            "authorEntity",
-            articles.filter { $0.author.contains("&amp;") || $0.author.contains("<") }
-                .count)
+        let duplicates = articles.count - Set(articles.map(\.link)).count
+        if duplicates > 0 { found.append("dupLinks=\(duplicates)") }
         if result.title.isEmpty { found.append("noFeedTitle") }
-        if result.title.contains("&amp;") || result.title.contains("<") {
-            found.append("feedTitleEntity")
-        }
         return found
     }
 

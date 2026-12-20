@@ -7,37 +7,43 @@ final class ParserEdgeTests: XCTestCase {
         try FeedClient.parse(Data(xml.utf8))
     }
 
+    private func rss(_ items: String) throws -> FetchResult {
+        try parse("<rss><channel><title>T</title>\(items)</channel></rss>")
+    }
+
+    private func item(_ title: String, _ link: String = "https://a.test/1")
+        -> String
+    {
+        "<item><title>\(title)</title><link>\(link)</link></item>"
+    }
+
     func testLeadingWhitespaceBeforeXMLDeclaration() throws {
         let r = try parse(
-            "\n\n<?xml version=\"1.0\"?><rss><channel><title>T</title><item><title>A</title><link>https://a.test/1</link></item></channel></rss>"
+            "\n\n<?xml version=\"1.0\"?><rss><channel><title>T</title>\(item("A"))</channel></rss>"
         )
         XCTAssertEqual(r.articles.count, 1)
     }
 
     func testHTMLEntityOutsideCDATAKeepsArticles() throws {
-        let r = try parse(
-            "<rss><channel><title>T</title><item><title>A&nbsp;B</title><link>https://a.test/1</link></item><item><title>C</title><link>https://a.test/2</link></item></channel></rss>"
-        )
+        let r = try rss(item("A&nbsp;B") + item("C", "https://a.test/2"))
         XCTAssertEqual(r.articles.count, 2)
     }
 
     func testBareAmpersandKeepsArticles() throws {
-        let r = try parse(
-            "<rss><channel><title>T</title><item><title>Tom & Jerry</title><link>https://a.test/1?a=1&b=2</link></item></channel></rss>"
-        )
+        let r = try rss(item("Tom & Jerry", "https://a.test/1?a=1&b=2"))
         XCTAssertEqual(r.articles.count, 1)
     }
 
     func testTruncatedFeedKeepsParsedItems() throws {
         let r = try parse(
-            "<rss><channel><title>T</title><item><title>A</title><link>https://a.test/1</link></item><item><title>B</title><link>https://a.te"
+            "<rss><channel><title>T</title>\(item("A"))<item><title>B</title><link>https://a.te"
         )
         XCTAssertEqual(r.articles.count, 1)
     }
 
     func testNonURLGuidIsNotUsedAsLink() throws {
-        let r = try parse(
-            "<rss><channel><title>T</title><item><title>A</title><guid isPermaLink=\"false\">abc-123</guid></item></channel></rss>"
+        let r = try rss(
+            "<item><title>A</title><guid isPermaLink=\"false\">abc-123</guid></item>"
         )
         XCTAssertTrue(r.articles.first?.link.isEmpty ?? true)
     }
