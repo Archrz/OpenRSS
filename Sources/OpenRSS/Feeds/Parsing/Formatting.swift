@@ -12,8 +12,13 @@ private let rfcDates: [DateFormatter] = [
     "EEE, dd MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss Z",
     "EEE, dd MMM yyyy HH:mm:ss zzz",
     "dd MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm Z",
+    "EEE, dd MMM yyyy HH:mm zzz", "dd MMM yyyy HH:mm:ss zzz",
+    "EEEE, dd-MMM-yy HH:mm:ss zzz", "EEE, dd MMM yy HH:mm:ss Z",
+    "yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm",
+    "yyyy-MM-dd", "dd MMM yyyy",
 ].map { format in
     let formatter = DateFormatter()
+    formatter.timeZone = TimeZone(identifier: "UTC")
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = format
     return formatter
@@ -21,6 +26,8 @@ private let rfcDates: [DateFormatter] = [
 
 func parseDate(_ raw: String) -> Date? {
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        .replacingOccurrences(
+            of: #"\s*\([^)]*\)$"#, with: "", options: .regularExpression)
     if let date = isoDate.date(from: text) ?? isoDateFractional.date(from: text)
     {
         return date
@@ -48,7 +55,8 @@ extension String {
         "larr": "←", "deg": "°", "aacute": "á", "eacute": "é", "iacute": "í",
         "oacute": "ó", "uacute": "ú", "agrave": "à", "egrave": "è",
         "auml": "ä", "ouml": "ö", "uuml": "ü", "ntilde": "ñ", "oslash": "ø",
-        "aring": "å", "ccedil": "ç", "szlig": "ß",
+        "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{AD}", "thinsp": "\u{2009}",
+        "ensp": "\u{2002}", "emsp": "\u{2003}", "aring": "å", "ccedil": "ç", "szlig": "ß",
     ]
 
     var entitiesDecoded: String {

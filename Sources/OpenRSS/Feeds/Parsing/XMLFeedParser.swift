@@ -70,8 +70,10 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
             f["item/pubDate"] ?? f["item/date"] ?? f["entry/published"]
             ?? f["entry/updated"]
         return ParsedArticle(
-            link: f["link"] ?? f["item/link"] ?? f["item/guid"] ?? f["entry/id"]
-                ?? "",
+            link: f["link"] ?? f["item/link"]
+                ?? [f["item/guid"], f["entry/id"]].compactMap { $0 }.first {
+                    FeedURL.isWeb($0)
+                } ?? "",
             title: (f["item/title"] ?? f["entry/title"] ?? "").entitiesDecoded,
             author: f["item/creator"] ?? f["author/name"] ?? rssAuthor.name,
             authorEmail: f["author/email"] ?? rssAuthor.email,
@@ -85,6 +87,11 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
 
 func parseRSSAuthor(_ raw: String) -> (name: String, email: String) {
     let raw = raw.trimmingCharacters(in: .whitespaces)
+    if let match = raw.firstMatch(of: #/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/#) {
+        let name = String(match.output.1).trimmingCharacters(
+            in: CharacterSet(charactersIn: " \"'"))
+        return (name.isEmpty ? String(match.output.2) : name, String(match.output.2))
+    }
     let pattern = #"^([^\s()]+@[^\s()]+)\s*(?:\(([^)]*)\))?$"#
     guard let match = raw.firstMatch(of: try! Regex(pattern)) else {
         return (raw, "")

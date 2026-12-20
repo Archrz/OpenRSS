@@ -29,8 +29,11 @@ extension ArticleExtractor {
             .lowercased()
         let words = Set(
             label.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let onlyNewsletter =
+            words.intersection(noiseWords) == ["newsletter"]
+            && element.trimmedText.count > 300
         let labelled =
-            !words.isDisjoint(with: noiseWords)
+            (!words.isDisjoint(with: noiseWords) && !onlyNewsletter)
             || (noiseFragments.contains(where: label.contains)
                 && !label.contains("hyperlink"))
         if labelled

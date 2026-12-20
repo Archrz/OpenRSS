@@ -69,19 +69,40 @@ enum FeedClient {
     }
 
     static func parse(_ data: Data) throws -> FetchResult {
-        let firstByte = data.first { !" \n\r\t".utf8.contains($0) }
-        if firstByte == UInt8(ascii: "{") {
+        let start = data.firstIndex { !" \n\r\t".utf8.contains($0) }
+        let data = start.map { data[$0...] } ?? data
+        if data.first == UInt8(ascii: "{") {
             return try JSONFeedParser.parse(data)
         }
+        if let result = parseXML(data), !result.articles.isEmpty {
+            return result
+        }
+        let repaired = repairXML(data).flatMap(parseXML)
+        guard let result = repaired ?? parseXML(data) else {
+            throw FeedError.unrecognized
+        }
+        return result
+    }
 
+    private static func parseXML(_ data: Data) -> FetchResult? {
         let delegate = XMLFeedParser()
         let parser = XMLParser(data: data)
         parser.delegate = delegate
-        guard parser.parse(),
-            !delegate.title.isEmpty || !delegate.articles.isEmpty
-        else {
-            throw FeedError.unrecognized
-        }
+        let complete = parser.parse()
+        guard !delegate.title.isEmpty || !delegate.articles.isEmpty,
+            complete || !delegate.articles.isEmpty
+        else { return nil }
         return FetchResult(title: delegate.title, articles: delegate.articles)
+    }
+
+    private static let strayAmpersand =
+        #/<!\[CDATA\[[\s\S]*?\]\]>|&(?!(?:amp|lt|gt|quot|apos|#[0-9]+|#[xX][0-9a-fA-F]+);)/#
+
+    private static func repairXML(_ data: Data) -> Data? {
+        guard let text = String(data: data, encoding: .utf8) else { return nil }
+        let fixed = text.replacing(strayAmpersand) { match in
+            match.output.hasPrefix("&") ? "&amp;" : String(match.output)
+        }
+        return Data(fixed.utf8)
     }
 }

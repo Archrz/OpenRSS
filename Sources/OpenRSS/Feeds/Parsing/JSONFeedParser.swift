@@ -10,7 +10,7 @@ enum JSONFeedParser {
 
         let articles = feed.items.map { item in
             ParsedArticle(
-                link: item.url ?? item.id ?? "",
+                link: item.url ?? item.externalUrl ?? item.id ?? "",
                 title: item.title ?? "",
                 author: item.authors?.first?.name ?? item.author?.name ?? "",
                 authorEmail: "",
@@ -32,6 +32,7 @@ private struct JSONFeed: Decodable {
     struct Item: Decodable {
         var id: String?
         var url: String?
+        var externalUrl: String?
         var title: String?
         var contentHtml: String?
         var contentText: String?

@@ -301,4 +301,17 @@ final class ExtractorTests: XCTestCase {
                 from: Data(html.utf8), title: "The Chosen Story Title"))
         XCTAssertTrue(result.contains("Part 12 of the long story"))
     }
+
+    func testLongNewsletterItemsSurviveButSignupBoxesDoNot() throws {
+        let item = { (n: Int) in
+            "<div class=\"newsletter-html\"><a href=\"https://a.test/\(n)\">Story \(n)</a> \(Self.storyText)</div>"
+        }
+        let html = """
+            <html><body><article>\((1...4).map(item).joined())\
+            <div class="newsletter-box">Subscribe to our newsletter for daily updates.</div></article></body></html>
+            """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(result.contains("Story 4"))
+        XCTAssertFalse(result.contains("Subscribe to our newsletter"))
+    }
 }
