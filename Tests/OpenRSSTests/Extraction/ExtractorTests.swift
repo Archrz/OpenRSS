@@ -314,4 +314,22 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("Story 4"))
         XCTAssertFalse(result.contains("Subscribe to our newsletter"))
     }
+
+    func testPageWrappedInOneBigFormKeepsItsStory() throws {
+        let html = """
+            <html><body><form id="aspnetForm"><div class="post"><p>\(Self.storyText)</p>\
+            <p>\(Self.storyText) more</p><p>\(Self.storyText) again</p><p>\(Self.storyText) last</p></div><div class="search"><input name="q"></div></form></body></html>
+            """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(result.contains("real sentence"))
+    }
+
+    func testTaxonomyClassesDoNotMarkAPostAsNoise() throws {
+        let html = """
+            <html><body><div id="content"><div class="post category-ad-tech tag-social-media">\
+            <p>\(Self.storyText)</p><p>\(Self.storyText) more</p></div></div></body></html>
+            """
+        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
+        XCTAssertTrue(result.contains("real sentence"))
+    }
 }

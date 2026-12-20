@@ -16,6 +16,18 @@ extension ArticleExtractor {
 
     private static func isNoise(_ element: XMLElement) -> Bool {
         let tag = tag(element)
+        if tag == "form" {
+            let action = element.attribute(forName: "action")?.stringValue ?? ""
+            if action.range(
+                of: "comment|login|search|subscribe|newsletter|signup|reply",
+                options: [.regularExpression, .caseInsensitive]) != nil
+            {
+                return true
+            }
+            let page = element.rootDocument?.rootElement().map(paragraphLength)
+            return paragraphLength(element) * 10 < (page ?? 0) * 7
+                || paragraphLength(element) < 1200
+        }
         if droppedTags.contains(tag) { return true }
         if keptTags.contains(tag) { return false }
         if isHiddenByPage(element) { return true }
@@ -23,9 +35,12 @@ extension ArticleExtractor {
             return paragraphLength(element) < 1200
         }
 
+        let classes = (element.attribute(forName: "class")?.stringValue ?? "")
+            .split(separator: " ")
+            .filter { !$0.hasPrefix("category-") && !$0.hasPrefix("tag-") }
+            .joined(separator: " ")
         let label =
-            ((element.attribute(forName: "class")?.stringValue ?? "") + " "
-            + (element.attribute(forName: "id")?.stringValue ?? ""))
+            (classes + " " + (element.attribute(forName: "id")?.stringValue ?? ""))
             .lowercased()
         let words = Set(
             label.split { !$0.isLetter && !$0.isNumber }.map(String.init))
