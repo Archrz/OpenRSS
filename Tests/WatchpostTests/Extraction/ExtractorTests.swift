@@ -1,7 +1,7 @@
 import WebKit
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 final class ExtractorTests: XCTestCase {
     @MainActor

@@ -137,10 +137,10 @@ final class Library {
         let files = FileManager.default
         let folder = files.urls(
             for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("OpenRSS")
+            .appendingPathComponent("Watchpost")
         try? files.createDirectory(
             at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent("openrss.db")
+        let url = folder.appendingPathComponent("watchpost.db")
         let old = files.homeDirectoryForCurrentUser.appendingPathComponent(
             ".local/share/openrss/openrss.db")
         if !files.fileExists(atPath: url.path),

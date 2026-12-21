@@ -119,7 +119,7 @@ enum OPMLReader {
         return """
             <?xml version="1.0" encoding="UTF-8"?>
             <opml version="2.0">
-              <head><title>OpenRSS subscriptions</title></head>
+              <head><title>Watchpost subscriptions</title></head>
               <body>
             \((loose + folders).joined(separator: "\n"))
               </body>

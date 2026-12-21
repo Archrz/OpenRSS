@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum FeedDrag {
-    static let prefix = "openrss-feed:"
+    static let prefix = "watchpost-feed:"
 }
 
 struct FeedRow: View {

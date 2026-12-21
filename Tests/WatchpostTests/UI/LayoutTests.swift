@@ -1,7 +1,7 @@
 import SwiftUI
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 @MainActor
 final class LayoutTests: XCTestCase {

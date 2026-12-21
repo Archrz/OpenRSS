@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 final class ParserEdgeTests: XCTestCase {
     private func parse(_ xml: String) throws -> FetchResult {

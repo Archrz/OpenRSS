@@ -87,7 +87,7 @@ extension SettingsView {
 
     private func exportOPML() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "openrss-export.opml"
+        panel.nameFieldStringValue = "watchpost-export.opml"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try library.exportOPML().write(

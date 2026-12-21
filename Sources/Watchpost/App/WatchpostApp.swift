@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct OpenRSSApp: App {
+struct WatchpostApp: App {
     @State private var library = Library()
     @State private var settingsFile = SettingsFile()
     @AppStorage(Prefs.appearanceKey) private var appearance = Prefs.Default
@@ -17,7 +17,7 @@ struct OpenRSSApp: App {
     }
 
     var body: some Scene {
-        Window("OpenRSS", id: "main") {
+        Window("Watchpost", id: "main") {
             ContentView()
                 .environment(library)
                 .environment(settingsFile)

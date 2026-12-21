@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 @MainActor
 final class SnapshotTests: XCTestCase {

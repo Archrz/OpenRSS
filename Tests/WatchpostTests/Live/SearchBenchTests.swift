@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 @MainActor
 final class SearchBenchTests: XCTestCase {
@@ -13,7 +13,7 @@ final class SearchBenchTests: XCTestCase {
 
     func testKnownItemSearch() async throws {
         guard let path = ProcessInfo.processInfo.environment["SEARCH_DB"] else {
-            throw XCTSkip("set SEARCH_DB to a copy of openrss.db")
+            throw XCTSkip("set SEARCH_DB to a copy of watchpost.db")
         }
         let copy = try tempDir().appendingPathComponent("bench.db")
         try FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: copy)

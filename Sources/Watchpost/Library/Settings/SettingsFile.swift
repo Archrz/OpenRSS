@@ -34,7 +34,7 @@ final class SettingsFile {
     init(url: URL? = nil, defaults: UserDefaults = .standard) {
         let folder = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("OpenRSS")
+            .appendingPathComponent("Watchpost")
         try? FileManager.default.createDirectory(
             at: folder, withIntermediateDirectories: true)
         self.url = url ?? folder.appendingPathComponent("settings.json")

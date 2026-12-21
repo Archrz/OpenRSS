@@ -1,7 +1,7 @@
 import Foundation
 
 extension Notification.Name {
-    static let focusSearch = Notification.Name("OpenRSS.focusSearch")
+    static let focusSearch = Notification.Name("Watchpost.focusSearch")
 }
 
 func idsAbove(_ ids: [Int64], of id: Int64) -> [Int64] {

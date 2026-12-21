@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 final class LivePagesTests: XCTestCase {
     func testLivePages() async throws {

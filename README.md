@@ -1,7 +1,9 @@
-# OpenRSS
+<p align="center"><img src="packaging/macos/icon.png" width="128" alt="Watchpost icon"></p>
+
+# Watchpost
 
 > [!Warning]
-> OpenRSS is beta software that is actively being developed, USE AT YOUR OWN RISK.
+> Watchpost is beta software that is actively being developed, USE AT YOUR OWN RISK.
 
 A native macOS RSS reader. Read your feeds and search across every article, completely locally.
 
@@ -18,11 +20,11 @@ A native macOS RSS reader. Read your feeds and search across every article, comp
 
 ## build
 
-OpenRSS is a SwiftUI app and needs Xcode installed to build locally.
+Watchpost is a SwiftUI app and needs Xcode installed to build locally.
 
 ```
 ./build.sh
-open OpenRSS.app
+open Watchpost.app
 ```
 
 `build.sh` signs the app with your Apple Development certificate if one is in your keychain, otherwise ad-hoc.
@@ -30,7 +32,7 @@ Run the tests with `swift test`.
 
 ## data
 
-Your data lives in `~/Library/Application Support/OpenRSS/openrss.db`. On first launch an existing database from the Go version (`~/.local/share/openrss/openrss.db`) is copied there. If the database is damaged it is moved aside and a fresh one is started, and a backup is made before any upgrade.
+Your data lives in `~/Library/Application Support/Watchpost/watchpost.db`. On first launch an existing database from the Go version (`~/.local/share/openrss/openrss.db`) is copied there. If the database is damaged it is moved aside and a fresh one is started, and a backup is made before any upgrade.
 
 ## license
 

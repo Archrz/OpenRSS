@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 func tempDir() throws -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(

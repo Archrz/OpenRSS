@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 final class FeedParserTests: XCTestCase {
     func testRSS() throws {

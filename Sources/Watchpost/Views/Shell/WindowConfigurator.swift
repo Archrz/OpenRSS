@@ -52,7 +52,7 @@ final class ConfiguratorView: NSView {
         window.backgroundColor = Style.surfaceColor
         window.styleMask.insert(.fullSizeContentView)
         if window.toolbar == nil {
-            window.toolbar = NSToolbar(identifier: "OpenRSS.titlebar")
+            window.toolbar = NSToolbar(identifier: "Watchpost.titlebar")
         }
         window.toolbarStyle = .unified
         raiseTitlebar(of: window)

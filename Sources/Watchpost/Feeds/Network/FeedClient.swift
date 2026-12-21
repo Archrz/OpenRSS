@@ -9,7 +9,7 @@ enum FeedClient {
         }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue(
-            "OpenRSS/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
+            "Watchpost/1.0 (RSS reader)", forHTTPHeaderField: "User-Agent")
         if !feed.etag.isEmpty {
             request.setValue(feed.etag, forHTTPHeaderField: "If-None-Match")
         }

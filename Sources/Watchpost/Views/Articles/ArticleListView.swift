@@ -188,7 +188,7 @@ struct ArticleListView: View {
     private var emptyState: some View {
         if library.feeds.isEmpty {
             ContentUnavailableView {
-                Label("Welcome to OpenRSS", systemImage: "newspaper")
+                Label("Welcome to Watchpost", systemImage: "newspaper")
             } description: {
                 Text(
                     "Type a feed or website address in the sidebar, or bring your feeds from another reader."

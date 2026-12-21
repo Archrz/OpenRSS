@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 @MainActor
 final class OPMLTests: XCTestCase {

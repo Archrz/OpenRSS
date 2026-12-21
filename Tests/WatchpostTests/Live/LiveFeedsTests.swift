@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import OpenRSS
+@testable import Watchpost
 
 final class LiveFeedsTests: XCTestCase {
     func testLiveFeeds() async throws {
