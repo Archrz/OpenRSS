@@ -55,9 +55,12 @@ enum OPMLReader {
             namespaceURI: String?,
             qualifiedName: String?, attributes: [String: String]
         ) {
-            guard name == "outline" else { return }
+            guard name.lowercased() == "outline" else { return }
+            let attributes = attributes.reduce(into: [String: String]()) {
+                $0[$1.key.lowercased()] = $1.value
+            }
             let label = attributes["title"] ?? attributes["text"] ?? ""
-            if let url = attributes["xmlUrl"], !url.isEmpty {
+            if let url = attributes["xmlurl"], !url.isEmpty {
                 guard FeedURL.isWeb(url) else {
                     invalid += 1
                     folders.append("")

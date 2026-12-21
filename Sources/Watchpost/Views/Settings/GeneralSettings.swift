@@ -29,7 +29,7 @@ extension SettingsView {
         heading(.reading, "Filtering")
         wordsBox(
             "Muted Words",
-            "Hide articles with these words in the title or summary. Separate with commas.",
+            "Hide articles with these words in the title or summary. Separate with commas; join words with + to require all of them.",
             $mutedWords)
         wordsBox(
             "Alert Words",
@@ -55,7 +55,12 @@ extension SettingsView {
                     .frame(height: 110)
                     .background(Color.primary.opacity(Style.washSoft))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .onChange(of: text.wrappedValue) { onEdit?() }
+                    .task(id: text.wrappedValue) {
+                        guard onEdit != nil, !text.wrappedValue.isEmpty,
+                            (try? await Task.sleep(for: .seconds(1.5))) != nil
+                        else { return }
+                        onEdit?()
+                    }
             }
             .padding(.vertical, 16)
             Hairline().opacity(0.5)

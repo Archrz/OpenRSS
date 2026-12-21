@@ -64,10 +64,10 @@ extension SettingsView {
                 .buttonStyle(.bordered)
         }
         row(
-            .library, "Delete All Feeds",
-            "Remove every feed and its articles."
+            .library, "Remove All Feeds",
+            "Remove every feed and its articles. Saved Pages stay."
         ) {
-            Button("Delete…", role: .destructive) {
+            Button("Remove…", role: .destructive) {
                 confirmingRemoveFeeds = true
             }
             .buttonStyle(.bordered)

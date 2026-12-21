@@ -128,12 +128,7 @@ final class SettingsFile {
     }
 
     func serialized() -> String {
-        func words(_ key: String) -> [String] {
-            (defaults.string(forKey: key) ?? "")
-                .split(separator: ",").map {
-                    $0.trimmingCharacters(in: .whitespaces)
-                }.filter { !$0.isEmpty }
-        }
+        func words(_ key: String) -> [String] { Prefs.words(key, in: defaults) }
         var values: [String: Any] = [
             "theme": Self.themes[
                 min(max(defaults.integer(forKey: Prefs.appearanceKey), 0), 2)],

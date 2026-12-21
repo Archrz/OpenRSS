@@ -15,6 +15,7 @@ extension Library {
         let words = keywords(in: query)
         guard !words.isEmpty else {
             results = []
+            correction = nil
             return
         }
         func quoted(_ word: String) -> String {
@@ -28,7 +29,7 @@ extension Library {
         var scores: [Int64: Double] = [:]
         var seen = Set<Int64>()
 
-        func add(_ row: Row, score: Double) -> (article: Article, text: String) {
+        func add(_ row: Row) -> (article: Article, text: String) {
             let article = Article(row: row)
             return (
                 article: article,
@@ -55,7 +56,7 @@ extension Library {
                     ORDER BY bm25(articles_fts, 10.0, 3.0, 1.0) LIMIT 250
                     """,
                     [match] + scope.args
-                ) { row in (add(row, score: 0), row.double(10)) }) ?? []
+                ) { row in (add(row), row.double(10)) }) ?? []
             for (candidate, score) in rows where seen.insert(candidate.article.id).inserted {
                 candidates.append(candidate)
                 scores[candidate.article.id] = score
@@ -73,7 +74,7 @@ extension Library {
                     ORDER BY a.pub_date DESC LIMIT 200
                     """,
                     scope.args + [like, like, like]
-                ) { add($0, score: 0) }) ?? []
+                ) { add($0) }) ?? []
             for candidate in rows where seen.insert(candidate.article.id).inserted {
                 candidates.append(candidate)
             }
@@ -96,10 +97,11 @@ extension Library {
         _ = try? db.run(
             "CREATE VIRTUAL TABLE IF NOT EXISTS articles_vocab USING fts5vocab('articles_fts', 'row')")
         var changed = false
-        let fixed = text.matches(of: #/"([^"]+)"|([^\s,]+)/#).map { match -> String in
-            let raw = String(match.output.0)
-            guard match.output.1 == nil, !raw.hasPrefix("-") else { return raw }
-            let parts = raw.split(separator: "+", omittingEmptySubsequences: false).map {
+        let fixed = tokens(in: text).map { token -> String in
+            guard !token.quoted, !token.text.hasPrefix("-") else {
+                return token.quoted ? "\"\(token.text)\"" : token.text
+            }
+            let parts = token.text.split(separator: "+", omittingEmptySubsequences: false).map {
                 part -> String in
                 let word = normalizeForSearch(String(part))
                 guard word.count >= 4, !word.contains(where: \.isCJK),

@@ -10,7 +10,7 @@ func normalizeForSearch(_ text: String) -> String {
     var result = ""
     result.reserveCapacity(text.utf8.count)
     var gap = false
-    for character in text.lowercased() {
+    for character in text.lowercased().folding(options: .diacriticInsensitive, locale: nil) {
         if character.isLetter || character.isNumber || character == "-" {
             if gap && !result.isEmpty { result.append(" ") }
             gap = false
@@ -47,7 +47,7 @@ private func term(_ text: String) -> String {
     normalizeForSearch(text).trimmingCharacters(in: CharacterSet(charactersIn: "- "))
 }
 
-private func tokens(in query: String) -> [(text: String, quoted: Bool)] {
+func tokens(in query: String) -> [(text: String, quoted: Bool)] {
     query.matches(of: #/"([^"]+)"|([^\s,]+)/#).map {
         ($0.output.1.map(String.init) ?? String($0.output.2 ?? ""), $0.output.1 != nil)
     }
@@ -95,7 +95,13 @@ func rank(
     let scored = candidates.enumerated().compactMap {
         offset, candidate -> (Int, SearchResult)? in
         let haystack = normalizeForSearch(candidate.text)
-        guard !excluding.contains(where: haystack.contains) else { return nil }
+        let words = Set(haystack.split { $0 == " " || $0 == "-" })
+        guard
+            !excluding.contains(where: { word in
+                word.contains("-") || word.contains(where: \.isCJK)
+                    ? haystack.contains(word) : words.contains(Substring(word))
+            })
+        else { return nil }
         let matched = keywords.filter { keyword in
             keyword.split(separator: "+").allSatisfy { haystack.contains($0) }
         }.count

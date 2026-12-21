@@ -110,7 +110,7 @@ struct ArticleListView: View {
 
     private var subtitle: String {
         if library.isSearching {
-            let count = "\(library.results.count) results"
+            let count = library.results.count == 1 ? "1 result" : "\(library.results.count) results"
             return library.correction.map { "\(count) for \"\($0)\"" } ?? count
         }
         return library.unreadCount == 0

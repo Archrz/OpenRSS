@@ -140,13 +140,14 @@ extension Library {
         try? db.run(
             "DELETE FROM articles WHERE starred = 0 AND feed_id NOT IN (SELECT id FROM feeds WHERE url = ?)",
             [Library.savedURL])
+        try? db.run("UPDATE feeds SET etag = '', last_modified = ''")
         results = []
         loadArticles()
     }
 
     func removeAllFeeds() {
         selectedArticle = nil
-        try? db.run("DELETE FROM feeds")
+        try? db.run("DELETE FROM feeds WHERE url != ?", [Library.savedURL])
         failures = [:]
         results = []
         selectedFeed = 0

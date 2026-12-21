@@ -70,13 +70,13 @@ struct SettingsView: View {
             )
         }
         .confirmationDialog(
-            "Delete all feeds?", isPresented: $confirmingRemoveFeeds
+            "Remove all feeds?", isPresented: $confirmingRemoveFeeds
         ) {
-            Button("Delete All Feeds", role: .destructive) {
+            Button("Remove All Feeds", role: .destructive) {
                 library.removeAllFeeds()
             }
         } message: {
-            Text("All feeds and their articles are deleted, starred included.")
+            Text("All feeds and their articles are removed, starred included. Saved Pages stay.")
         }
     }
 }

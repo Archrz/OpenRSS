@@ -19,6 +19,7 @@ private let rfcDates: [DateFormatter] = [
     "MMM d, yyyy HH:mm:ss Z", "MMM d, yyyy HH:mm:ss", "MMMM d, yyyy HH:mm:ss",
     "MMM d, yyyy", "MMMM d, yyyy", "EEE, dd MMM yyyy HH:mm:ss",
     "EEE, dd MMM yyyy HH:mm:ss 'Z'", "EEE, dd MMM yyyy HH:mm 'Z'",
+    "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.SSS",
 ].map { format in
     let formatter = DateFormatter()
     formatter.timeZone = TimeZone(identifier: "UTC")

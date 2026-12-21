@@ -9,20 +9,14 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
     private var raw: String?
     private var rawDepth = 0
 
-    private func escaped(_ value: String) -> String {
-        value.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-    }
-
     func parser(
         _ parser: XMLParser, didStartElement name: String,
         namespaceURI: String?,
         qualifiedName: String?, attributes: [String: String]
     ) {
-        let tag = localName(name)
+        let tag = localName(name, parent: path.last ?? "")
         if raw != nil {
-            let attrs = attributes.map { " \($0.key)=\"\(escaped($0.value))\"" }
+            let attrs = attributes.map { " \($0.key)=\"\($0.value.htmlEscaped)\"" }
                 .joined()
             raw? += "<\(tag)\(attrs)>"
             rawDepth += 1
@@ -47,19 +41,20 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if raw != nil { raw? += escaped(string) } else { text += string }
+        if raw != nil { raw? += string.htmlEscaped } else { text += string }
     }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
         let chunk = String(decoding: CDATABlock, as: UTF8.self)
-        if raw != nil { raw? += escaped(chunk) } else { text += chunk }
+        if raw != nil { raw? += chunk.htmlEscaped } else { text += chunk }
     }
 
     func parser(
         _ parser: XMLParser, didEndElement name: String, namespaceURI: String?,
         qualifiedName: String?
     ) {
-        let tag = localName(name)
+        let tag = localName(
+            name, parent: path.count >= 2 ? path[path.count - 2] : "")
         if rawDepth > 0 {
             raw? += "</\(tag)>"
             rawDepth -= 1
@@ -88,8 +83,11 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         }
     }
 
-    private func localName(_ name: String) -> String {
-        name.split(separator: ":").last.map(String.init) ?? name
+    private func localName(_ name: String, parent: String) -> String {
+        let local = name.split(separator: ":").last.map(String.init) ?? name
+        let mediaText = name.hasPrefix("media:") && parent != "group"
+            && ["description", "title"].contains(local)
+        return mediaText ? "media_" + local : local
     }
 
     private func makeArticle(_ f: [String: String]) -> ParsedArticle {
@@ -108,7 +106,8 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
             pubDate: date.flatMap(parseDate),
             content: f["item/encoded"] ?? f["item/description"] ?? f[
                 "entry/content"] ?? f["entry/summary"] ?? f["item/summary"]
-                ?? f["group/description"] ?? ""
+                ?? f["group/description"] ?? "",
+            guid: f["item/guid"] ?? f["entry/id"] ?? ""
         )
     }
 }

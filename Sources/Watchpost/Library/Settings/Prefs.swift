@@ -53,8 +53,8 @@ enum Prefs {
     static var mutedWords: [String] { words(mutedWordsKey) }
     static var alertWords: [String] { words(alertWordsKey) }
 
-    private static func words(_ key: String) -> [String] {
-        (UserDefaults.standard.string(forKey: key) ?? "")
+    static func words(_ key: String, in defaults: UserDefaults = .standard) -> [String] {
+        (defaults.string(forKey: key) ?? "")
             .split { $0 == "," || $0 == "\n" }
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
             .filter { !$0.isEmpty }
@@ -71,6 +71,9 @@ enum Prefs {
 
     static func matches(_ entries: [String], in text: String) -> Bool {
         entries.contains { entry in
+            guard entry.contains(where: { $0.isLetter || $0.isNumber }) else {
+                return false
+            }
             let parts = entry.components(separatedBy: "+")
                 .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "- ")) }
             return parts.contains("")

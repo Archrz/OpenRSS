@@ -7,6 +7,7 @@ struct ParsedArticle {
     var authorEmail: String
     var pubDate: Date?
     var content: String
+    var guid: String = ""
 }
 
 struct FetchResult {

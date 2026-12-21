@@ -97,7 +97,7 @@ final class Library {
         let shown = (isSearching ? results.map(\.article) : articles).filter {
             article in
             let text = "\(article.title) \(article.summary)".lowercased()
-            return !muted.contains { text.contains($0) }
+            return !Prefs.matches(muted, in: text)
         }
         if isSearching { return shown }
         return unreadOnly

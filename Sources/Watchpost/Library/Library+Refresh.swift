@@ -123,7 +123,12 @@ extension Library {
                     "UPDATE feeds SET title = ? WHERE id = ?",
                     [fetched.title, feed.id])
             }
-            for article in fetched.articles where !article.link.isEmpty {
+            let articles =
+                articleCap > 0
+                ? fetched.articles.sorted {
+                    ($0.pubDate ?? .distantPast) > ($1.pubDate ?? .distantPast)
+                }.prefix(articleCap) : fetched.articles[...]
+            for article in articles where FeedURL.isWeb(article.link) {
                 let summary = summarize(article.content)
                 let text = "\(article.title) \(summary)".lowercased()
                 let alert = known > 0 && Prefs.matches(alertWords, in: text)
