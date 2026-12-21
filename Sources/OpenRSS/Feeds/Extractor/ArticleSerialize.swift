@@ -25,8 +25,11 @@ extension ArticleExtractor {
             return ""
         }
 
-        let inner = (element.children ?? []).reduce(into: "") {
+        var inner = (element.children ?? []).reduce(into: "") {
             $0 += serialize($1, state: &state)
+        }
+        if tag == "pre" {
+            inner.replace(#/\s*(<\/code>)?\s*$/#) { String($0.output.1 ?? "") }
         }
         guard allowedTags.contains(tag) else { return inner }
 

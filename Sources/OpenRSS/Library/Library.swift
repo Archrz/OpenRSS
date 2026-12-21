@@ -11,6 +11,8 @@ final class Library {
     var failures: [Int64: String] = [:]
     var articleTotal = 0
     var alertCount = 0
+    var correction: String?
+    @ObservationIgnored var correcting = false
     var collapsedDigest: Set<String> = []
     var isRefreshing = false
     var showingReadURL = false

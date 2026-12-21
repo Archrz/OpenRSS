@@ -7,12 +7,40 @@ struct SearchResult {
 }
 
 func normalizeForSearch(_ text: String) -> String {
-    text.lowercased()
-        .replacingOccurrences(
-            of: #"[^\p{L}\p{N}\s-]+|\s+"#, with: " ",
-            options: .regularExpression
-        )
-        .trimmingCharacters(in: .whitespaces)
+    var result = ""
+    result.reserveCapacity(text.utf8.count)
+    var gap = false
+    for character in text.lowercased() {
+        if character.isLetter || character.isNumber || character == "-" {
+            if gap && !result.isEmpty { result.append(" ") }
+            gap = false
+            result.append(character)
+        } else {
+            gap = true
+        }
+    }
+    return result
+}
+
+func editDistance(_ a: String, _ b: String, limit: Int) -> Int? {
+    let a = Array(a), b = Array(b)
+    if abs(a.count - b.count) > limit { return nil }
+    var previous = Array(0...b.count)
+    var beforePrevious = previous
+    for i in 1...max(a.count, 1) where i <= a.count {
+        var current = [i] + Array(repeating: 0, count: b.count)
+        for j in 1...max(b.count, 1) where j <= b.count {
+            let cost = a[i - 1] == b[j - 1] ? 0 : 1
+            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
+                current[j] = min(current[j], beforePrevious[j - 2] + 1)
+            }
+        }
+        beforePrevious = previous
+        previous = current
+    }
+    let distance = previous[b.count]
+    return distance <= limit ? distance : nil
 }
 
 private func term(_ text: String) -> String {
@@ -47,10 +75,23 @@ func exclusions(in query: String) -> [String] {
     }
 }
 
+extension Character {
+    var isCJK: Bool {
+        unicodeScalars.contains {
+            (0x3040...0x30FF).contains($0.value)
+                || (0x3400...0x9FFF).contains($0.value)
+        }
+    }
+}
+
 func rank(
     _ candidates: [(article: Article, text: String)], keywords: [String],
-    excluding: [String] = []
+    excluding: [String] = [], scores: [Int64: Double] = [:], now: Date = Date()
 ) -> [SearchResult] {
+    func adjusted(_ article: Article) -> Double {
+        let days = max(now.timeIntervalSince(article.pubDate ?? .distantPast) / 86400, 0)
+        return (scores[article.id] ?? 0) * (1 + 0.3 * exp(-days / 20))
+    }
     let scored = candidates.enumerated().compactMap {
         offset, candidate -> (Int, SearchResult)? in
         let haystack = normalizeForSearch(candidate.text)
@@ -68,7 +109,11 @@ func rank(
     }
     return
         scored
-        .sorted { ($0.1.matched, $1.0) > ($1.1.matched, $0.0) }
+        .sorted { a, b in
+            if a.1.matched != b.1.matched { return a.1.matched > b.1.matched }
+            let (x, y) = (adjusted(a.1.article), adjusted(b.1.article))
+            return x != y ? x < y : a.0 < b.0
+        }
         .map(\.1)
 }
 

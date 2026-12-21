@@ -251,3 +251,72 @@ final class SearchOperatorTests: XCTestCase {
         XCTAssertTrue(library.results.isEmpty)
 }
 
+
+@MainActor
+final class SearchQualityTests: XCTestCase {
+    private func library(_ items: [ParsedArticle]) async throws -> Library {
+        let library = Library(databaseURL: try tempDB()) { _ in
+            FetchResult(title: "Q", articles: items)
+        }
+        _ = await library.addFeed("https://q.test/feed")
+        return library
+    }
+
+    private func titles(_ library: Library, _ query: String) -> [String] {
+        library.query = query
+        library.search()
+        return library.results.map(\.article.title)
+    }
+
+    func testWordStartsMatchInflections() async throws {
+        let library = try await library([
+            article("https://q.test/1", "Critical vulnerabilities found in router"),
+            article("https://q.test/2", "Cooking pasta"),
+        ])
+        XCTAssertEqual(titles(library, "vulnerab"), ["Critical vulnerabilities found in router"])
+    }
+
+    func testTitleMatchOutranksBodyMatchAndNewerWinsTies() async throws {
+        let body = ParsedArticle(
+            link: "https://q.test/body", title: "Weekly roundup", author: "", authorEmail: "",
+            pubDate: Date(), content: "<p>" + String(repeating: "filler words ", count: 40) + "and a note about kubernetes in passing</p>")
+        let titled = ParsedArticle(
+            link: "https://q.test/title", title: "Kubernetes explained", author: "", authorEmail: "",
+            pubDate: Date().addingTimeInterval(-86400 * 200), content: "<p>other text</p>")
+        let library = try await library([body, titled])
+        XCTAssertEqual(titles(library, "kubernetes"), ["Kubernetes explained", "Weekly roundup"])
+        let newer = article("https://q.test/new", "Rust release notes", hoursAgo: 1)
+        let older = article("https://q.test/old", "Rust release notes", hoursAgo: 24 * 90)
+        let tie = try await self.library([older, newer])
+        library.query = ""
+        tie.query = "rust release"
+        tie.search()
+        XCTAssertEqual(tie.results.map(\.article.link), ["https://q.test/new", "https://q.test/old"])
+    }
+
+    func testJapaneseSubstringIsFound() async throws {
+        let library = try await library([
+            article("https://q.test/ja", "ノジマが顧客情報の漏えいを発表"),
+            article("https://q.test/en", "Weather today"),
+        ])
+        XCTAssertEqual(titles(library, "顧客情報"), ["ノジマが顧客情報の漏えいを発表"])
+    }
+}
+
+    func testTyposAreCorrectedWhenNothingMatches() async throws {
+        let library = try await library([
+            article("https://q.test/a", "Android security patch released"),
+            article("https://q.test/b", "Cooking pasta"),
+        ])
+        XCTAssertEqual(titles(library, "andriod"), ["Android security patch released"])
+        XCTAssertEqual(library.correction, "android")
+        XCTAssertEqual(titles(library, "zzzzzz"), [])
+        XCTAssertNil(library.correction)
+    }
+
+    func testEditDistance() {
+        XCTAssertEqual(editDistance("andriod", "android", limit: 2), 1)
+        XCTAssertNil(editDistance("cat", "elephant", limit: 2))
+        XCTAssertEqual(editDistance("receive", "recieve", limit: 2), 1)
+    }
+

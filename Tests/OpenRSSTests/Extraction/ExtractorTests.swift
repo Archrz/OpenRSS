@@ -430,4 +430,17 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("a?w=800"))
         XCTAssertFalse(result.contains("w=40\""))
     }
+
+    func testCodeBlockHasNoTrailingBlankLine() throws {
+        let html = """
+            <html><body><article><h1>The Chosen Story Title</h1><p>\(Self.storyText)</p>\
+            <pre><code>sudo snap refresh lxd --channel=6/candidate
+            </code>
+            </pre><p>\(Self.storyText) more</p></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("6/candidate</code></pre>"), result)
+    }
 }
