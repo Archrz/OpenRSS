@@ -17,6 +17,55 @@ final class ParserEdgeTests: XCTestCase {
         "<item><title>\(title)</title><link>\(link)</link></item>"
     }
 
+    func testSameLinkWithDifferentGuidsKeepsEveryEntry() throws {
+        let r = try parse(
+            """
+            <feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>\
+            <entry><id>one</id><title>A</title><link rel="alternate" href="https://a.test/d"/></entry>\
+            <entry><id>two</id><title>B</title><link rel="alternate" href="https://a.test/d"/></entry>\
+            <entry><id>solo</id><title>C</title><link rel="alternate" href="https://a.test/c"/></entry></feed>
+            """)
+        XCTAssertEqual(Set(r.articles.map(\.link)).count, 3)
+        XCTAssertTrue(r.articles.contains { $0.link == "https://a.test/c" })
+    }
+
+    func testMediaDescriptionDoesNotReplaceTheRealDescription() throws {
+        let r = try parse(
+            """
+            <rss xmlns:media="http://search.yahoo.com/mrss/"><channel><title>T</title>\
+            <item><title>A</title><link>https://a.test/1</link>\
+            <media:description>alt text</media:description><description>real body</description></item>\
+            </channel></rss>
+            """)
+        XCTAssertEqual(r.articles[0].content, "real body")
+    }
+
+    func testDuplicateNamespaceDeclarationStillParses() throws {
+        let r = try parse(
+            """
+            <rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:atom="http://www.w3.org/2005/Atom">\
+            <channel><title>T</title>\(item("A"))</channel></rss>
+            """)
+        XCTAssertEqual(r.articles.count, 1)
+    }
+
+    func testTruncatedFeedKeepsTheBetterRepairedParse() throws {
+        let xml =
+            "<rss><channel><title>T</title>\(item("A"))<item><title>B & C</title><link>https://a.test/2</link></item>\(item("D", "https://a.test/3"))</channel></rss>"
+        XCTAssertEqual(try parse(xml).articles.count, 3)
+    }
+
+    func testISODateWithoutTimezone() throws {
+        let r = try rss(
+            "<item><title>A</title><link>https://a.test/1</link><pubDate>2026-12-19T11:00:00</pubDate></item>")
+        XCTAssertNotNil(r.articles[0].pubDate)
+    }
+
+    func testJSONFeedWithByteOrderMark() throws {
+        let json = "\u{FEFF}{\"title\":\"J\",\"items\":[{\"id\":\"1\",\"url\":\"https://a.test/1\",\"title\":\"A\"}]}"
+        XCTAssertEqual(try parse(json).articles.count, 1)
+    }
+
     func testLeadingWhitespaceBeforeXMLDeclaration() throws {
         let r = try parse(
             "\n\n<?xml version=\"1.0\"?><rss><channel><title>T</title>\(item("A"))</channel></rss>"

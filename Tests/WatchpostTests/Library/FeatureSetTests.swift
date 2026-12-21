@@ -118,6 +118,16 @@ final class FeatureSetTests: XCTestCase {
         XCTAssertEqual(library.articleTotal, 0)
     }
 
+    func testRemoveAllFeedsKeepsSavedPages() async throws {
+        let library = try library([:])
+        _ = library.saveArticle(
+            link: "https://saved.test/a", title: "Saved", html: "<p>body</p>")
+        _ = await library.addFeed("https://a.test/feed")
+        library.removeAllFeeds()
+        XCTAssertEqual(library.feeds.count, 1)
+        XCTAssertEqual(library.feeds.first?.url, Library.savedURL)
+    }
+
     func testSettingsFileListsEveryPreference() throws {
         let url = URL(
             fileURLWithPath: NSTemporaryDirectory() + UUID().uuidString

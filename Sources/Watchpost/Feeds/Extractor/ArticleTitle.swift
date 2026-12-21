@@ -6,7 +6,9 @@ extension ArticleExtractor {
     ) {
         let wanted = letters(title)
         guard !wanted.isEmpty,
-            let headings = try? root.nodes(forXPath: "//h1 | //h2"),
+            let headings = ["//h1", "//h2"].flatMap({
+                (try? root.nodes(forXPath: $0)) ?? []
+            }) as [XMLNode]?,
             let heading = headings.first(where: {
                 letters($0.stringValue ?? "") == wanted
             })
@@ -48,7 +50,8 @@ extension ArticleExtractor {
             let inside = letters(top.stringValue ?? "")
             if let found = inside.range(of: heading),
                 inside.distance(from: inside.startIndex, to: found.lowerBound)
-                    < 150
+                    < 150,
+                ((try? top.nodes(forXPath: ".//h1"))?.count ?? 0) <= 1
             {
                 top.detach()
             }

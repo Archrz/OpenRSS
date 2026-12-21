@@ -382,6 +382,32 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("last"))
     }
 
+    func testBodyWrapperStartingWithASectionH1Survives() throws {
+        let html = """
+            <html><body><main><header><h1>The Chosen Story Title</h1></header>\
+            <div class="body"><h1>Opening Section Heading Here</h1><p>\(Self.storyText)</p>\
+            <h1>Second Section Heading Here</h1><p>\(Self.storyText) tail</p></div></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("tail"))
+    }
+
+    func testHostileNestingDepthIsRefused() {
+        let html =
+            "<html><body><article>" + String(repeating: "<div>", count: 5000)
+            + "<p>text</p></article></body></html>"
+        XCTAssertNil(ArticleExtractor.extract(from: Data(html.utf8)))
+    }
+
+    func testTranslationBlocksSurviveGreaterThanInsideAttributes() {
+        let html = "<p class=\"a>b\">attr gt</p>"
+        XCTAssertEqual(ArticleTranslate.blocks(in: html), ["attr gt"])
+        XCTAssertEqual(
+            ArticleTranslate.apply(ArticleTranslate.blocks(in: html), to: html), html)
+    }
+
     func testWrapperAroundTheArticleHeadingIsNeverAnAd() throws {
         let html = """
             <html><body><main><div class="inner ad-layout"><article><h1>The Chosen Story Title</h1>\

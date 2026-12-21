@@ -51,6 +51,28 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(ranked.map(\.article.id), [1])
     }
 
+    func testExclusionMatchesWholeWordsAndDiacriticsFold() {
+        let row = { (id: Int64, text: String) in
+            (
+                article: Article(
+                    id: id, feedTitle: "", link: "", title: "", author: "",
+                    pubDate: nil, summary: "", read: false, starred: false),
+                text: text
+            )
+        }
+        let results = rank(
+            [row(1, "Apple said it again"), row(2, "Apple adds ai tools")],
+            keywords: ["apple"], excluding: ["ai"])
+        XCTAssertEqual(results.map(\.article.id), [1])
+        XCTAssertEqual(
+            rank([row(3, "Visiting a café in Oslo")], keywords: ["cafe"]).count, 1)
+    }
+
+    func testLoneHyphenAndPlusAlertEntries() {
+        XCTAssertFalse(Prefs.matches(["-"], in: "a well-known thing"))
+        XCTAssertTrue(Prefs.matches(["android+cve"], in: "cve found in android"))
+    }
+
     func testTrailingHyphenIsIgnored() {
         XCTAssertEqual(keywords(in: "claude+code-"), ["claude+code"])
         XCTAssertEqual(keywords(in: "zero-day"), ["zero-day"])

@@ -15,7 +15,7 @@ enum ArticleExtractor {
 
     private static func run(_ data: Data, title: String?) -> String? {
         let text = decode(data)
-        guard
+        guard !isTooDeep(text),
             let document = try? XMLDocument(
                 xmlString: normalize(text),
                 options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever]),
@@ -35,6 +35,35 @@ enum ArticleExtractor {
         return ArticleTidy.clean(
             (container.children ?? []).map { serialize($0, state: &state) }
                 .joined())
+    }
+
+    private static let nesting: Set<String> = [
+        "div", "span", "section", "article", "main", "aside", "blockquote", "ul",
+        "ol", "table", "font", "center", "a", "b", "i", "em", "strong", "form",
+        "figure", "nav", "header", "footer", "details",
+    ]
+
+    static func isTooDeep(_ text: String, limit: Int = 1000) -> Bool {
+        let bytes = Array(text.utf8)
+        var depth = 0
+        var i = 0
+        while i + 1 < bytes.count {
+            defer { i += 1 }
+            guard bytes[i] == UInt8(ascii: "<") else { continue }
+            let closing = bytes[i + 1] == UInt8(ascii: "/")
+            var j = i + (closing ? 2 : 1)
+            let start = j
+            while j < bytes.count, (bytes[j] | 0x20) >= 97, (bytes[j] | 0x20) <= 122 || bytes[j] >= 48 && bytes[j] <= 57 {
+                j += 1
+            }
+            guard j > start,
+                nesting.contains(
+                    String(decoding: bytes[start..<j], as: UTF8.self).lowercased())
+            else { continue }
+            depth = max(depth + (closing ? -1 : 1), 0)
+            if depth > limit { return true }
+        }
+        return false
     }
 
     static func decode(_ data: Data) -> String {

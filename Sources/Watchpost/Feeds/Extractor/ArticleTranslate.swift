@@ -3,7 +3,7 @@ import NaturalLanguage
 
 enum ArticleTranslate {
     private static let block =
-        #/(?s)<(p|h[1-6]|li|figcaption|blockquote)\b([^>]*)>((?:(?!<(?:p|h[1-6]|li|ul|ol|blockquote|figure|table|pre)\b).)*?)</\1>/#
+        #/(?s)<(p|h[1-6]|li|figcaption|blockquote)\b((?:[^>"']|"[^"]*"|'[^']*')*)>((?:(?!<(?:p|h[1-6]|li|ul|ol|blockquote|figure|table|pre)\b).)*?)</\1>/#
 
     static func blocks(in html: String) -> [String] {
         html.matches(of: block).map { String($0.output.3).plainText }

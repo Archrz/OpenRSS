@@ -9,6 +9,7 @@ struct ReaderView: View {
     @State private var translated: (id: Int64, title: String, html: String)?
     @State private var translateTrigger = 0
     @State private var translating = false
+    @State private var translateID: Int64?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,10 +18,12 @@ struct ReaderView: View {
         }
         .translating(trigger: translateTrigger, texts: translationTexts) {
             result in
+            guard let id = translateID, id == library.selectedArticle else {
+                return
+            }
             translating = false
-            guard let result, let id = library.selectedArticle,
-                let shown = shownHTML
-            else { return }
+            translateID = nil
+            guard let result, let shown = shownHTML else { return }
             translated = (
                 id, result[0],
                 ArticleTranslate.apply(Array(result.dropFirst()), to: shown)
@@ -58,6 +61,7 @@ struct ReaderView: View {
             translated = nil
         } else {
             translating = true
+            translateID = library.selectedArticle
             translateTrigger += 1
         }
     }
@@ -170,8 +174,13 @@ struct ReaderView: View {
                 showOriginal = false
                 translated = nil
                 translating = false
+                translateID = nil
             }
-            .onChange(of: showOriginal) { translated = nil }
+            .onChange(of: showOriginal) {
+                translated = nil
+                translating = false
+                translateID = nil
+            }
             .task(id: id) {
                 let html = await library.readableContent(
                     for: full.article, stored: full.content)
