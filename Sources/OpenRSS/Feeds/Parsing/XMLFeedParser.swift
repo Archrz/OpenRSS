@@ -6,6 +6,14 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
     private var path: [String] = []
     private var text = ""
     private var fields: [String: String]?
+    private var raw: String?
+    private var rawDepth = 0
+
+    private func escaped(_ value: String) -> String {
+        value.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
 
     func parser(
         _ parser: XMLParser, didStartElement name: String,
@@ -13,8 +21,21 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         qualifiedName: String?, attributes: [String: String]
     ) {
         let tag = localName(name)
+        if raw != nil {
+            let attrs = attributes.map { " \($0.key)=\"\(escaped($0.value))\"" }
+                .joined()
+            raw? += "<\(tag)\(attrs)>"
+            rawDepth += 1
+            return
+        }
         path.append(tag)
         text = ""
+        if fields != nil, attributes["type"] == "xhtml",
+            ["content", "summary", "title"].contains(tag)
+        {
+            raw = ""
+            return
+        }
         if tag == "item" || tag == "entry" {
             fields = [:]
         }
@@ -26,11 +47,12 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        text += string
+        if raw != nil { raw? += escaped(string) } else { text += string }
     }
 
     func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
-        text += String(decoding: CDATABlock, as: UTF8.self)
+        let chunk = String(decoding: CDATABlock, as: UTF8.self)
+        if raw != nil { raw? += escaped(chunk) } else { text += chunk }
     }
 
     func parser(
@@ -38,9 +60,15 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         qualifiedName: String?
     ) {
         let tag = localName(name)
+        if rawDepth > 0 {
+            raw? += "</\(tag)>"
+            rawDepth -= 1
+            return
+        }
         let parent = path.count >= 2 ? path[path.count - 2] : ""
         path.removeLast()
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = (raw ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
+        raw = nil
         text = ""
 
         if tag == "item" || tag == "entry" {
@@ -74,13 +102,13 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
                 ?? [f["item/guid"], f["entry/id"]].compactMap { $0 }.first {
                     FeedURL.isWeb($0)
                 } ?? "",
-            title: (f["item/title"] ?? f["entry/title"] ?? "").entitiesDecoded,
+            title: (f["item/title"] ?? f["entry/title"] ?? "").cleanedTitle,
             author: f["item/creator"] ?? f["author/name"] ?? rssAuthor.name,
             authorEmail: f["author/email"] ?? rssAuthor.email,
             pubDate: date.flatMap(parseDate),
             content: f["item/encoded"] ?? f["item/description"] ?? f[
-                "entry/content"] ?? f[
-                    "entry/summary"] ?? ""
+                "entry/content"] ?? f["entry/summary"] ?? f["item/summary"]
+                ?? f["group/description"] ?? ""
         )
     }
 }

@@ -31,6 +31,14 @@ extension ArticleExtractor {
         if droppedTags.contains(tag) { return true }
         if keptTags.contains(tag) { return false }
         if isHiddenByPage(element) { return true }
+        if tag == "header", keepIntroHeader, paragraphLength(element) >= 60,
+            sequence(first: element.parent, next: { $0?.parent })
+                .contains(where: {
+                    ($0 as? XMLElement).map { self.tag($0) == "article" } ?? false
+                })
+        {
+            return false
+        }
         if structuralTags.contains(tag) {
             return paragraphLength(element) < 1200
         }

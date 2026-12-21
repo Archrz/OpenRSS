@@ -15,7 +15,10 @@ private let rfcDates: [DateFormatter] = [
     "EEE, dd MMM yyyy HH:mm zzz", "dd MMM yyyy HH:mm:ss zzz",
     "EEEE, dd-MMM-yy HH:mm:ss zzz", "EEE, dd MMM yy HH:mm:ss Z",
     "yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm",
-    "yyyy-MM-dd", "dd MMM yyyy",
+    "yyyy-MM-dd", "dd MMM yyyy", "MMM d, yyyy HH:mm:ssZ",
+    "MMM d, yyyy HH:mm:ss Z", "MMM d, yyyy HH:mm:ss", "MMMM d, yyyy HH:mm:ss",
+    "MMM d, yyyy", "MMMM d, yyyy", "EEE, dd MMM yyyy HH:mm:ss",
+    "EEE, dd MMM yyyy HH:mm:ss 'Z'", "EEE, dd MMM yyyy HH:mm 'Z'",
 ].map { format in
     let formatter = DateFormatter()
     formatter.timeZone = TimeZone(identifier: "UTC")
@@ -27,7 +30,10 @@ private let rfcDates: [DateFormatter] = [
 func parseDate(_ raw: String) -> Date? {
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         .replacingOccurrences(
-            of: #"\s*\([^)]*\)$"#, with: "", options: .regularExpression)
+            of: #"\s*\([^)]*\)$"#, with: "", options: .regularExpression
+        )
+        .replacingOccurrences(
+            of: #"\s*\n\s*"#, with: "", options: .regularExpression)
     if let date = isoDate.date(from: text) ?? isoDateFractional.date(from: text)
     {
         return date
@@ -72,6 +78,19 @@ extension String {
             return code.flatMap(Unicode.Scalar.init).map(String.init)
                 ?? String(match.output.0)
         }
+    }
+
+    var cleanedTitle: String {
+        var text = self
+        for _ in 0..<3 {
+            let next = text.replacingOccurrences(
+                of: #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br)\b[^>]*>"#,
+                with: "", options: [.regularExpression, .caseInsensitive]
+            ).entitiesDecoded
+            if next == text { break }
+            text = next
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var plainText: String {

@@ -101,4 +101,47 @@ final class ParserEdgeTests: XCTestCase {
     func testInvisibleEntitiesAreDecoded() {
         XCTAssertEqual(summarize("a&zwnj;b&shy;c"), "a\u{200C}b\u{AD}c")
     }
+
+    func testXHTMLContentKeepsMarkup() throws {
+        let xml = """
+            <?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>F</title>
+            <entry><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">Hello <b>World</b></div></title>
+            <link href="https://x.test/1"/><updated>2026-01-02T03:04:05Z</updated>
+            <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>One <a href="https://x.test/a?b=1&amp;c=2">link</a> &amp; more</p></div></content></entry></feed>
+            """
+        let result = try FeedClient.parse(Data(xml.utf8))
+        XCTAssertEqual(result.articles.count, 1)
+        XCTAssertTrue(result.articles[0].content.contains("<p>One <a href=\"https://x.test/a?b=1&amp;c=2\">link</a> &amp; more</p>"))
+        XCTAssertTrue(result.articles[0].title.contains("World"))
+    }
+
+    func testYouTubeAndPodcastDescriptionsAreRead() throws {
+        let youtube = """
+            <?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>Y</title>
+            <entry><title>Video</title><link rel="alternate" href="https://y.test/v"/>
+            <media:group><media:title>Video</media:title><media:description>Video notes here</media:description></media:group></entry></feed>
+            """
+        XCTAssertEqual(try FeedClient.parse(Data(youtube.utf8)).articles[0].content, "Video notes here")
+        let podcast = """
+            <?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>P</title>
+            <item><title>Ep</title><link>https://p.test/1</link><itunes:summary>Episode notes</itunes:summary></item></channel></rss>
+            """
+        XCTAssertEqual(try FeedClient.parse(Data(podcast.utf8)).articles[0].content, "Episode notes")
+    }
+
+    func testTitleMarkupAndLayeredEntitiesAreCleaned() {
+        XCTAssertEqual("in <i>Drosophila</i> flies".cleanedTitle, "in Drosophila flies")
+        XCTAssertEqual("The <em>Dune </em>Movies".cleanedTitle, "The Dune Movies")
+        XCTAssertEqual("Django&amp;#x27;s goal".cleanedTitle, "Django's goal")
+        XCTAssertEqual("Styling &#060;audio&gt; and &#060;video&gt;".cleanedTitle, "Styling <audio> and <video>")
+    }
+
+    func testMoreDateShapesParse() {
+        for raw in [
+            "Dec 18, 2026 00:00:00-0600", "Dec 18, 2026", "Fri, 18 Dec 2026 10:00:00 Z",
+            "2026-12-18\nT10:00:00\nZ", "Fri, 18 Dec 2026 10:00:00",
+        ] {
+            XCTAssertNotNil(parseDate(raw), raw)
+        }
+    }
 }

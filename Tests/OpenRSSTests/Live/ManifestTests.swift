@@ -30,7 +30,7 @@ final class ManifestTests: XCTestCase {
                     let all = result.articles
                     let last = max(all.count - 1, 0)
                     let picked =
-                        spread
+                        all.isEmpty ? [] : spread
                         ? Set((0..<per).map { per > 1 ? $0 * last / (per - 1) : 0 }).sorted().map { all[$0] }
                         : Array(all.prefix(per))
                     for article in picked where FeedURL.isWeb(article.link) {

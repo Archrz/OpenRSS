@@ -403,4 +403,31 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(ArticleTranslate.isLikelyEnglish("The quick brown fox jumps over the lazy dog"))
         XCTAssertFalse(ArticleTranslate.isLikelyEnglish("أداة تحويل النص لصوت من الأدوات اللي بتقنعك بسرعة"))
     }
+
+    func testLeadParagraphInsideArticleHeaderIsKept() throws {
+        let html = """
+            <html><body><header><a href="/">Site</a></header><article><header><h1>The Chosen Story Title</h1>\
+            <p>This lead paragraph summarises the whole story in one sentence for readers.</p></header>\
+            <p>\(Self.storyText)</p><p>\(Self.storyText) more</p></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("lead paragraph summarises"))
+        XCTAssertFalse(result.contains(">Site<"))
+    }
+
+    func testImagePrefersLargestReasonableSrcset() throws {
+        let html = """
+            <html><body><article><h1>The Chosen Story Title</h1>\
+            <p>\(Self.storyText)</p>\
+            <img src="https://i.test/a?w=40" srcset="https://i.test/a?w=40 40w, https://i.test/a?w=800 800w, https://i.test/a?w=4000 4000w" alt="x">\
+            <p>\(Self.storyText) more</p></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("a?w=800"))
+        XCTAssertFalse(result.contains("w=40\""))
+    }
 }

@@ -72,7 +72,7 @@ enum Prefs {
     static func matches(_ entries: [String], in text: String) -> Bool {
         entries.contains { entry in
             let parts = entry.components(separatedBy: "+")
-                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "- ")) }
             return parts.contains("")
                 ? text.contains(entry) : parts.allSatisfy(text.contains)
         }

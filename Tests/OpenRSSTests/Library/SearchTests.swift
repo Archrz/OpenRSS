@@ -50,4 +50,10 @@ final class SearchTests: XCTestCase {
             keywords: ["cve+android"], excluding: ["windows"])
         XCTAssertEqual(ranked.map(\.article.id), [1])
     }
+
+    func testTrailingHyphenIsIgnored() {
+        XCTAssertEqual(keywords(in: "claude+code-"), ["claude+code"])
+        XCTAssertEqual(keywords(in: "zero-day"), ["zero-day"])
+        XCTAssertTrue(Prefs.matches(["claude+code-"], in: "claude code is out"))
+    }
 }

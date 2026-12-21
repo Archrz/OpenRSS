@@ -61,9 +61,30 @@ extension ArticleExtractor {
         }
         guard !isTiny else { return nil }
 
-        return ["src", "data-src", "data-lazy-src", "data-original"].lazy
+        return largestSource(image)
+            ?? ["src", "data-src", "data-lazy-src", "data-original"].lazy
             .compactMap { safeURL(image.attribute(forName: $0)?.stringValue) }
             .first
+    }
+
+    static func largestSource(_ image: XMLElement) -> String? {
+        let set = (image.attributes ?? []).first {
+            ["srcset", "data-srcset"].contains(($0.name ?? "").lowercased())
+        }?.stringValue
+        let candidates = (set ?? "").split(separator: #/,\s+/#).compactMap {
+            entry -> (url: String, width: Int)? in
+            let parts = entry.split(separator: " ", omittingEmptySubsequences: true)
+            guard let url = parts.first.flatMap({ safeURL(String($0)) }) else {
+                return nil
+            }
+            let width = parts.dropFirst().first.flatMap {
+                Int($0.dropLast())
+            }
+            return (url, width ?? 0)
+        }
+        let fitting = candidates.filter { $0.width > 0 && $0.width <= 1600 }
+        return (fitting.max { $0.width < $1.width }
+            ?? candidates.filter { $0.width > 0 }.min { $0.width < $1.width })?.url
     }
 
     private static func safeURL(_ raw: String?) -> String? {

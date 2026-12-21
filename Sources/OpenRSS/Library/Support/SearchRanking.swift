@@ -15,6 +15,10 @@ func normalizeForSearch(_ text: String) -> String {
         .trimmingCharacters(in: .whitespaces)
 }
 
+private func term(_ text: String) -> String {
+    normalizeForSearch(text).trimmingCharacters(in: CharacterSet(charactersIn: "- "))
+}
+
 private func tokens(in query: String) -> [(text: String, quoted: Bool)] {
     query.matches(of: #/"([^"]+)"|([^\s,]+)/#).map {
         ($0.output.1.map(String.init) ?? String($0.output.2 ?? ""), $0.output.1 != nil)
@@ -24,12 +28,12 @@ private func tokens(in query: String) -> [(text: String, quoted: Bool)] {
 func keywords(in query: String) -> [String] {
     tokens(in: query).compactMap { token in
         if token.quoted {
-            let word = normalizeForSearch(token.text)
+            let word = term(token.text)
             return word.count > 1 ? word : nil
         }
         if token.text.hasPrefix("-") { return nil }
         let parts = token.text.split(separator: "+")
-            .map { normalizeForSearch(String($0)) }
+            .map { term(String($0)) }
             .filter { $0.count > 1 }
         return parts.isEmpty ? nil : parts.joined(separator: "+")
     }
@@ -38,7 +42,7 @@ func keywords(in query: String) -> [String] {
 func exclusions(in query: String) -> [String] {
     tokens(in: query).compactMap { token in
         guard !token.quoted, token.text.hasPrefix("-") else { return nil }
-        let word = normalizeForSearch(String(token.text.dropFirst()))
+        let word = term(String(token.text.dropFirst()))
         return word.count > 1 ? word : nil
     }
 }

@@ -1,7 +1,19 @@
 import Foundation
 
 enum ArticleExtractor {
+    @TaskLocal static var keepIntroHeader = false
+
     static func extract(from data: Data, title: String? = nil) -> String? {
+        guard let plain = run(data, title: title) else { return nil }
+        let rich = $keepIntroHeader.withValue(true) { run(data, title: title) }
+        let middle = String(plain.dropFirst(plain.count / 2).prefix(200))
+        if let rich, rich.count >= plain.count, rich.contains(middle) {
+            return rich
+        }
+        return plain
+    }
+
+    private static func run(_ data: Data, title: String?) -> String? {
         let text = decode(data)
         guard
             let document = try? XMLDocument(
