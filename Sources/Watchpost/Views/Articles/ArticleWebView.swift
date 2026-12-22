@@ -90,6 +90,8 @@ struct ArticleWebView: NSViewRepresentable {
             h1 { font-size: 1.5em } h2 { font-size: 1.35em } h3 { font-size: 1.15em } h4, h5, h6 { font-size: 1em }
             hr { border: 0; border-top: 1px solid \(line); margin: 32px 0 }
             ul, ol { padding-inline-start: 1.5em } li { margin: 0.3em 0 }
+            li:has(> img:only-child), li:has(> figure:only-child), li:has(> picture:only-child) { list-style: none }
+            ul:has(> li > img:only-child), ul:has(> li > figure:only-child), ul:has(> li > picture:only-child) { padding-inline-start: 0 }
             table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 24px 0 }
             td, th { border: 1px solid \(line); padding: 8px; vertical-align: top }
             th { background: \(wash) }

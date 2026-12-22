@@ -40,8 +40,35 @@ extension ArticleExtractor {
     static let blockTags: Set<String> = [
         "div", "ul", "ol", "li", "p", "section", "table", "tr", "td", "figure",
     ]
+    static let junkSources: [(name: String, pattern: String, sample: String)] = [
+        (
+            "subscribe prompts",
+            #"please subscribe|unlimited access to|subscribe to my|sign in to your|exclusive subscriber content"#,
+            "Please subscribe to read more"
+        ),
+        (
+            "follow prompts",
+            #"follow me on|you can reach out to|keep up with|add to favorites|add us as a preferred source"#,
+            "Follow me on Mastodon"
+        ),
+        (
+            "newsletter prompt",
+            #"get more [^.]{0,80}(google feed|newsletter|stories)"#,
+            "Get more of the best stories in our newsletter"
+        ),
+        (
+            "affiliate disclosure",
+            #"income earning auto affiliate|worth checking out on amazon|endorsed nor approved by future|we test and review vpn services|mystery gifts available"#,
+            "We test and review VPN services"
+        ),
+        (
+            "publisher blurb",
+            #"serving tech enthusiasts for over|expand collapse|see full bio$"#,
+            "Serving tech enthusiasts for over 20 years"
+        ),
+    ]
     static let junkPhrases = try! Regex(
-        #"please subscribe|unlimited access to|subscribe to my|follow me on|sign in to your|you can reach out to|keep up with|add to favorites|get more [^.]{0,80}(google feed|newsletter|stories)|mystery gifts available|income earning auto affiliate|worth checking out on amazon|serving tech enthusiasts for over|add us as a preferred source|exclusive subscriber content|expand collapse|endorsed nor approved by future|we test and review vpn services|see full bio$"#
+        junkSources.map(\.pattern).joined(separator: "|")
     ).ignoresCase()
     static let accessPhrases = try! Regex(
         #"preview view of this article|thank you for your patience|already a subscriber|want all of the times|checking your access"#

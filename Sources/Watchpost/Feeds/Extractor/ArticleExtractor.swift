@@ -5,6 +5,7 @@ enum ArticleExtractor {
 
     static func extract(from data: Data, title: String? = nil) -> String? {
         guard let plain = run(data, title: title) else { return nil }
+        guard data.range(of: Data("<header".utf8)) != nil else { return plain }
         let rich = $keepIntroHeader.withValue(true) { run(data, title: title) }
         let middle = String(plain.dropFirst(plain.count / 2).prefix(200))
         if let rich, rich.count >= plain.count, rich.contains(middle) {

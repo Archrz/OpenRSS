@@ -415,6 +415,34 @@ final class ExtractorTests: XCTestCase {
         }
     }
 
+    func testEveryJunkPhraseMatchesItsSampleAndNotPlainText() {
+        for source in ArticleExtractor.junkSources {
+            XCTAssertNotNil(
+                source.sample.firstMatch(of: ArticleExtractor.junkPhrases), source.name)
+        }
+        XCTAssertNil(
+            "A plain sentence about the weather today."
+                .firstMatch(of: ArticleExtractor.junkPhrases))
+    }
+
+    func testRetinaDescriptorsPickTheLargestFittingImage() throws {
+        let html = """
+            <html><body><article><h1>The Chosen Story Title</h1><p>\(Self.storyText)</p>\
+            <img srcset="a.jpg 1x, b.jpg 2x" src="c.jpg"></article></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("b.jpg"))
+    }
+
+    func testTitleWithATrailingSuffixStillMatchesItsHeading() {
+        XCTAssertTrue(
+            ArticleExtractor.sameTitle(
+                "Apple Patches December Bugs", "Apple Patches December Bugs (Tue, Dec 15th)"))
+        XCTAssertFalse(ArticleExtractor.sameTitle("Short", "Short and sweet story here"))
+    }
+
     func testHostileNestingDepthIsRefused() {
         let html =
             "<html><body><article>" + String(repeating: "<div>", count: 5000)

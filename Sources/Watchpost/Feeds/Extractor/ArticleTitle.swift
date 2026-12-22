@@ -10,7 +10,7 @@ extension ArticleExtractor {
                 (try? root.nodes(forXPath: $0)) ?? []
             }) as [XMLNode]?,
             let heading = headings.first(where: {
-                letters($0.stringValue ?? "") == wanted
+                sameTitle($0.stringValue ?? "", title)
             })
         else { return }
 
@@ -26,17 +26,16 @@ extension ArticleExtractor {
     }
 
     static func dropLaterArticles(after title: String, in root: XMLElement) {
-        let wanted = letters(title)
         guard
             let headings = (try? root.nodes(forXPath: "//h1"))?.compactMap({
                 $0 as? XMLElement
             }),
             let own = headings.firstIndex(where: {
-                letters($0.stringValue ?? "") == wanted
+                sameTitle($0.stringValue ?? "", title)
             })
         else { return }
         for later in headings[(own + 1)...]
-        where letters(later.stringValue ?? "") != wanted
+        where !sameTitle(later.stringValue ?? "", title)
             && letters(later.stringValue ?? "").count > 15
         {
             var top = later
@@ -69,6 +68,13 @@ extension ArticleExtractor {
 
     static func isTitleHeading(_ element: XMLElement, title: String?) -> Bool {
         guard let title, tag(element) == "h1" else { return false }
-        return letters(element.stringValue ?? "") == letters(title)
+        return sameTitle(element.stringValue ?? "", title)
+    }
+
+    static func sameTitle(_ a: String, _ b: String) -> Bool {
+        let (x, y) = (letters(a), letters(b))
+        let (short, long) = x.count <= y.count ? (x, y) : (y, x)
+        return !short.isEmpty
+            && (x == y || (short.count >= 15 && long.hasPrefix(short)))
     }
 }

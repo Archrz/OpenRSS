@@ -14,82 +14,106 @@ extension ArticleExtractor {
         }
     }
 
+    private enum Limit {
+        static let form = 1200
+        static let structural = 1200
+        static let labelled = 1200
+        static let ownTitleShare = 4
+        static let noSnippet = 1500
+        static let linkDenseText = 20
+        static let linkDenseParagraphs = 300
+        static let linkShare = 0.6
+        static let introHeader = 60
+        static let newsletter = 300
+    }
+
+    private static let textRules:
+        [(name: String, limit: Int, matches: (String) -> Bool)] = [
+            ("boilerplate opener", 400, { $0.prefixMatch(of: boilerplate) != nil }),
+            ("promo or subscribe phrase", 1000, { $0.firstMatch(of: junkPhrases) != nil }),
+            ("access notice", 300, { $0.firstMatch(of: accessPhrases) != nil }),
+            ("author bio", 1200, { $0.firstMatch(of: authorBio) != nil }),
+        ]
+
     private static func isNoise(_ element: XMLElement) -> Bool {
         let tag = tag(element)
-        if tag == "form" {
-            let action = element.attribute(forName: "action")?.stringValue ?? ""
-            if action.range(
-                of: "comment|login|search|subscribe|newsletter|signup|reply",
-                options: [.regularExpression, .caseInsensitive]) != nil
-            {
-                return true
-            }
-            let page = element.rootDocument?.rootElement().map(paragraphLength)
-            return paragraphLength(element) * 10 < (page ?? 0) * 7
-                || paragraphLength(element) < 1200
+        switch tag {
+        case "form": return isNoisyForm(element)
+        case _ where droppedTags.contains(tag): return true
+        case _ where keptTags.contains(tag): return false
+        default: break
         }
-        if droppedTags.contains(tag) { return true }
-        if keptTags.contains(tag) { return false }
         if isHiddenByPage(element) { return true }
-        if tag == "header", keepIntroHeader, paragraphLength(element) >= 60,
-            sequence(first: element.parent, next: { $0?.parent })
-                .contains(where: {
-                    ($0 as? XMLElement).map { self.tag($0) == "article" } ?? false
-                })
-        {
-            return false
+        switch tag {
+        case "header" where isIntroHeader(element): return false
+        case _ where structuralTags.contains(tag):
+            return paragraphLength(element) < Limit.structural
+        default:
+            return isLabelledNoise(element) || isShortBoilerplate(element, tag: tag)
         }
-        if structuralTags.contains(tag) {
-            return paragraphLength(element) < 1200
-        }
+    }
 
+    private static func isNoisyForm(_ element: XMLElement) -> Bool {
+        let action = element.attribute(forName: "action")?.stringValue ?? ""
+        if action.range(
+            of: "comment|login|search|subscribe|newsletter|signup|reply",
+            options: [.regularExpression, .caseInsensitive]) != nil
+        {
+            return true
+        }
+        let own = paragraphLength(element)
+        let page = element.rootDocument?.rootElement().map(paragraphLength) ?? 0
+        return own * 10 < page * 7 || own < Limit.form
+    }
+
+    private static func isIntroHeader(_ element: XMLElement) -> Bool {
+        keepIntroHeader && paragraphLength(element) >= Limit.introHeader
+            && sequence(first: element.parent, next: { $0?.parent })
+                .contains { ($0 as? XMLElement).map { tag($0) == "article" } ?? false }
+    }
+
+    private static func isLabelledNoise(_ element: XMLElement) -> Bool {
         let classes = (element.attribute(forName: "class")?.stringValue ?? "")
             .split(separator: " ")
             .filter { !$0.hasPrefix("category-") && !$0.hasPrefix("tag-") }
             .joined(separator: " ")
         let label =
-            (classes + " " + (element.attribute(forName: "id")?.stringValue ?? ""))
-            .lowercased()
+            (classes + " "
+            + (element.attribute(forName: "id")?.stringValue ?? "")).lowercased()
         let words = Set(
             label.split { !$0.isLetter && !$0.isNumber }.map(String.init))
         let onlyNewsletter =
             words.intersection(noiseWords) == ["newsletter"]
-            && element.trimmedText.count > 300
+            && element.trimmedText.count > Limit.newsletter
         let labelled =
             (!words.isDisjoint(with: noiseWords) && !onlyNewsletter)
             || (noiseFragments.contains(where: label.contains)
                 && !label.contains("hyperlink"))
-        if labelled
-            && (paragraphLength(element) < 1200
-                && (element.attribute(forName: "data-title-path") == nil
-                    || paragraphLength(element) * 4 < element.trimmedText.count)
-                || (!words.isDisjoint(with: ["comments", "comment"])
-                    && element.attribute(forName: "data-title-path") == nil))
-        {
-            return true
-        }
+        guard labelled else { return false }
+        let ownsTitle = element.attribute(forName: "data-title-path") != nil
+        let paragraphs = paragraphLength(element)
+        let small =
+            paragraphs < Limit.labelled
+            && (!ownsTitle
+                || paragraphs * Limit.ownTitleShare < element.trimmedText.count)
+        let comments = !words.isDisjoint(with: ["comments", "comment"]) && !ownsTitle
+        return small || comments
+    }
 
+    private static func isShortBoilerplate(_ element: XMLElement, tag: String) -> Bool {
         let text = element.trimmedText
         if element.attribute(forName: "data-nosnippet") != nil,
-            text.count <= 1500
+            text.count <= Limit.noSnippet
         {
             return true
         }
-        if text.count <= 400, text.prefixMatch(of: boilerplate) != nil {
-            return true
-        }
-        if blockTags.contains(tag), text.count > 20, linkDensity(element) > 0.6,
-            paragraphLength(element) < 300
+        if blockTags.contains(tag), text.count > Limit.linkDenseText,
+            linkDensity(element) > Limit.linkShare,
+            paragraphLength(element) < Limit.linkDenseParagraphs
         {
             return true
         }
-        if text.count <= 1000, text.firstMatch(of: junkPhrases) != nil {
-            return true
-        }
-        if text.count <= 300, text.firstMatch(of: accessPhrases) != nil {
-            return true
-        }
-        return text.count <= 1200 && text.firstMatch(of: authorBio) != nil
+        return textRules.contains { text.count <= $0.limit && $0.matches(text) }
     }
 
     private static func isHiddenByPage(_ element: XMLElement) -> Bool {

@@ -80,8 +80,9 @@ extension ArticleExtractor {
             guard let url = parts.first.flatMap({ safeURL(String($0)) }) else {
                 return nil
             }
-            let width = parts.dropFirst().first.flatMap {
-                Int($0.dropLast())
+            let width = parts.dropFirst().first.flatMap { descriptor -> Int? in
+                guard let value = Double(descriptor.dropLast()) else { return nil }
+                return Int(descriptor.hasSuffix("x") ? value * 800 : value)
             }
             return (url, width ?? 0)
         }
