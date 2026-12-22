@@ -30,13 +30,17 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
             raw = ""
             return
         }
-        if tag == "item" || tag == "entry" {
+        switch tag {
+        case "item", "entry":
             fields = [:]
-        }
-        if tag == "link", fields != nil, let href = attributes["href"],
-            [nil, "", "alternate"].contains(attributes["rel"])
-        {
-            fields?["link"] = href
+        case "link" where fields != nil:
+            if let href = attributes["href"],
+                [nil, "", "alternate"].contains(attributes["rel"])
+            {
+                fields?["link"] = href
+            }
+        default:
+            break
         }
     }
 
@@ -66,20 +70,21 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         raw = nil
         text = ""
 
-        if tag == "item" || tag == "entry" {
+        switch tag {
+        case "item", "entry":
             if let fields {
                 articles.append(makeArticle(fields))
             }
             fields = nil
-        } else if fields != nil {
+        case _ where fields != nil:
             let key = "\(parent)/\(tag)"
             if !value.isEmpty, fields?[key] == nil {
                 fields?[key] = value
             }
-        } else if tag == "title", title.isEmpty,
-            parent == "channel" || parent == "feed"
-        {
+        case "title" where title.isEmpty && (parent == "channel" || parent == "feed"):
             title = value
+        default:
+            break
         }
     }
 

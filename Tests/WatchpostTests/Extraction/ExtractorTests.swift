@@ -443,6 +443,22 @@ final class ExtractorTests: XCTestCase {
         XCTAssertFalse(ArticleExtractor.sameTitle("Short", "Short and sweet story here"))
     }
 
+    func testImageListBecomesACarouselAndItsThumbnailStripIsDropped() {
+        let slides = ["a", "b", "c"].map {
+            "<li><figure><img src=\"https://x.test/\($0).jpg?w=900\"></figure></li>"
+        }.joined()
+        let thumbs = ["a", "b", "c"].map {
+            "<li><img src=\"https://x.test/\($0).jpg?w=90\"></li>"
+        }.joined()
+        let html = "<p>Intro text here.</p><ul>\(slides)</ul><ul>\(thumbs)</ul><p>After.</p>"
+        let result = ArticleTidy.clean(html)
+        XCTAssertEqual(result.components(separatedBy: "class=\"carousel\"").count, 2)
+        XCTAssertEqual(result.components(separatedBy: "class=\"slide\"").count, 4)
+        XCTAssertFalse(result.contains("<li"))
+        XCTAssertFalse(result.contains("w=90\""))
+        XCTAssertTrue(result.contains("After."))
+    }
+
     func testHostileNestingDepthIsRefused() {
         let html =
             "<html><body><article>" + String(repeating: "<div>", count: 5000)

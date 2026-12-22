@@ -55,15 +55,16 @@ extension ArticleExtractor {
 
     private static func isNoisyForm(_ element: XMLElement) -> Bool {
         let action = element.attribute(forName: "action")?.stringValue ?? ""
-        if action.range(
+        switch action.range(
             of: "comment|login|search|subscribe|newsletter|signup|reply",
-            options: [.regularExpression, .caseInsensitive]) != nil
+            options: [.regularExpression, .caseInsensitive])
         {
-            return true
+        case .some: return true
+        case .none:
+            let own = paragraphLength(element)
+            let page = element.rootDocument?.rootElement().map(paragraphLength) ?? 0
+            return own * 10 < page * 7 || own < Limit.form
         }
-        let own = paragraphLength(element)
-        let page = element.rootDocument?.rootElement().map(paragraphLength) ?? 0
-        return own * 10 < page * 7 || own < Limit.form
     }
 
     private static func isIntroHeader(_ element: XMLElement) -> Bool {
@@ -102,31 +103,19 @@ extension ArticleExtractor {
 
     private static func isShortBoilerplate(_ element: XMLElement, tag: String) -> Bool {
         let text = element.trimmedText
-        if element.attribute(forName: "data-nosnippet") != nil,
-            text.count <= Limit.noSnippet
-        {
-            return true
-        }
-        if blockTags.contains(tag), text.count > Limit.linkDenseText,
-            linkDensity(element) > Limit.linkShare,
-            paragraphLength(element) < Limit.linkDenseParagraphs
-        {
-            return true
-        }
-        return textRules.contains { text.count <= $0.limit && $0.matches(text) }
+        return (element.attribute(forName: "data-nosnippet") != nil
+            && text.count <= Limit.noSnippet)
+            || (blockTags.contains(tag) && text.count > Limit.linkDenseText
+                && linkDensity(element) > Limit.linkShare
+                && paragraphLength(element) < Limit.linkDenseParagraphs)
+            || textRules.contains { text.count <= $0.limit && $0.matches(text) }
     }
 
     private static func isHiddenByPage(_ element: XMLElement) -> Bool {
-        func has(_ name: String) -> Bool {
-            element.attribute(forName: name) != nil
-        }
-        if has("hidden") || has("x-cloak") { return true }
-        if element.attribute(forName: "aria-hidden")?.stringValue == "true" {
-            return true
-        }
         let style = element.attribute(forName: "style")?.stringValue ?? ""
-        return style.range(
-            of: #"display\s*:\s*none"#, options: .regularExpression) != nil
+        return ["hidden", "x-cloak"].contains { element.attribute(forName: $0) != nil }
+            || element.attribute(forName: "aria-hidden")?.stringValue == "true"
+            || style.range(of: #"display\s*:\s*none"#, options: .regularExpression) != nil
     }
 
     private static func linkDensity(_ element: XMLElement) -> Double {

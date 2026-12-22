@@ -115,6 +115,8 @@ enum ArticleTidy {
         #"<h[1-6]\b[^>]*>\s*(most popular|trending|related[^<]*|more from[^<]*|recommended[^<]*|you may also like|read more|latest (news|stories)|popular (posts|stories))\s*</h[1-6]>"#
     ).ignoresCase()
     private static let image = #/<img\b[^>]*>/#
+    private static let carouselList = try! Regex(
+        #"<ul\b[^>]*>\s*(?:<li\b[^>]*>\s*(?:<figure\b[^>]*>\s*)?<img\b[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*</figcaption>\s*)?(?:</figure>\s*)?</li>\s*)+</ul>"#)
 
     static func forReader(_ html: String) -> String {
         let result = feedFooters.reduce(clean(stripInlineStyles(html))) {
@@ -132,6 +134,7 @@ enum ArticleTidy {
         result = creditAsCaption.apply(result)
         result = cutTail(result)
         result = dropRepeatedImages(result)
+        result = foldCarousels(result)
         var previous = ""
         while previous != result {
             previous = result
@@ -168,6 +171,39 @@ enum ArticleTidy {
         }
         for range in duplicates.reversed() { result.removeSubrange(range) }
         return result
+    }
+
+    static func foldCarousels(_ html: String) -> String {
+        let images = html.matches(of: image).map {
+            (at: $0.range.lowerBound, key: imagePath(String(html[$0.range])))
+        }
+        var result = html
+        for match in html.matches(of: carouselList).reversed() {
+            let block = String(html[match.range])
+            let keys = block.matches(of: image).map {
+                imagePath(String(block[$0.range]))
+            }
+            let earlier = Set(
+                images.filter { $0.at < match.range.lowerBound }.map(\.key))
+            let folded =
+                keys.allSatisfy(earlier.contains)
+                ? ""
+                : block
+                    .replacingOccurrences(
+                        of: #"<ul\b[^>]*>"#, with: #"<div class="carousel">"#,
+                        options: .regularExpression)
+                    .replacingOccurrences(
+                        of: #"<li\b[^>]*>"#, with: #"<div class="slide">"#,
+                        options: .regularExpression)
+                    .replacingOccurrences(of: "</li>", with: "</div>")
+                    .replacingOccurrences(of: "</ul>", with: "</div>")
+            result.replaceSubrange(match.range, with: folded)
+        }
+        return result
+    }
+
+    private static func imagePath(_ tag: String) -> String {
+        attribute("src", in: tag).split(separator: "?").first.map(String.init) ?? ""
     }
 
     private static func attribute(_ name: String, in tag: String) -> String {
