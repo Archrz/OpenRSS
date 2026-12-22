@@ -24,6 +24,15 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         }
         path.append(tag)
         text = ""
+        let isImage =
+            ["enclosure", "thumbnail", "content"].contains(tag)
+            && (tag == "thumbnail" || attributes["type"]?.hasPrefix("image") == true
+                || attributes["medium"] == "image")
+        if isImage, fields != nil, fields?["image"] == nil,
+            let url = attributes["url"], FeedURL.isWeb(url)
+        {
+            fields?["image"] = url
+        }
         if fields != nil, attributes["type"] == "xhtml",
             ["content", "summary", "title"].contains(tag)
         {
@@ -111,7 +120,8 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
             pubDate: date.flatMap(parseDate),
             content: f["item/encoded"] ?? f["item/description"] ?? f[
                 "entry/content"] ?? f["entry/summary"] ?? f["item/summary"]
-                ?? f["group/description"] ?? "",
+                ?? f["group/description"]
+                ?? f["image"].map { "<img src=\"\($0.htmlEscaped)\">" } ?? "",
             guid: f["item/guid"] ?? f["entry/id"] ?? ""
         )
     }

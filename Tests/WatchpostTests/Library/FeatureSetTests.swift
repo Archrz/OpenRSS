@@ -118,6 +118,17 @@ final class FeatureSetTests: XCTestCase {
         XCTAssertEqual(library.articleTotal, 0)
     }
 
+    func testNonWebLinksAreNotStored() async throws {
+        let library = try library([
+            "https://a.test/feed": [
+                article("javascript:alert(1)", "Bad"),
+                article("https://a.test/1", "Good"),
+            ]
+        ])
+        _ = await library.addFeed("https://a.test/feed")
+        XCTAssertEqual(library.articleTotal, 1)
+    }
+
     func testRemoveAllFeedsKeepsSavedPages() async throws {
         let library = try library([:])
         _ = library.saveArticle(

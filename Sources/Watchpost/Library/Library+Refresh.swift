@@ -78,6 +78,7 @@ extension Library {
     }
 
     private func apply(_ result: Result<FetchResult, Error>, to feed: Feed) {
+        guard feeds.contains(where: { $0.id == feed.id }) else { return }
         switch result {
         case .failure(let error):
             failures[feed.id] = FeedError.message(for: error)

@@ -28,10 +28,17 @@ enum FeedClient {
             retryAfter: http?.value(forHTTPHeaderField: "Retry-After"),
             length: response.expectedContentLength)
         var data = Data()
+        var chunk = [UInt8]()
         for try await byte in bytes {
-            data.append(byte)
-            if data.count > maxBytes { throw FeedError.tooLarge }
+            chunk.append(byte)
+            if chunk.count >= 65536 {
+                data.append(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+                if data.count > maxBytes { throw FeedError.tooLarge }
+            }
         }
+        data.append(contentsOf: chunk)
+        if data.count > maxBytes { throw FeedError.tooLarge }
 
         var result: FetchResult
         do {
@@ -59,9 +66,10 @@ enum FeedClient {
 
     static func check(status: Int, retryAfter: String?, length: Int64) throws {
         if status == 429 || status == 503 {
+            let value = retryAfter?.trimmingCharacters(in: .whitespaces) ?? ""
             let seconds =
-                Int(retryAfter?.trimmingCharacters(in: .whitespaces) ?? "")
-                ?? 300
+                Int(value)
+                ?? parseDate(value).map { Int($0.timeIntervalSinceNow) } ?? 300
             throw FeedError.rateLimited(retryAfter: min(max(seconds, 30), 3600))
         }
         guard status == 200 else { throw FeedError.status(status) }

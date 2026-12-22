@@ -35,7 +35,8 @@ final class ConfiguratorView: NSView {
         apply()
         observers = [
             NSWindow.didBecomeKeyNotification,
-            NSWindow.didResizeNotification,
+            NSWindow.didEnterFullScreenNotification,
+            NSWindow.didExitFullScreenNotification,
         ].map { name in
             NotificationCenter.default.addObserver(
                 forName: name, object: window, queue: .main
@@ -50,7 +51,9 @@ final class ConfiguratorView: NSView {
         window.titleVisibility = .hidden
         window.titlebarSeparatorStyle = .none
         window.backgroundColor = Style.surfaceColor
-        window.styleMask.insert(.fullSizeContentView)
+        if !window.styleMask.contains(.fullSizeContentView) {
+            window.styleMask.insert(.fullSizeContentView)
+        }
         if window.toolbar == nil {
             window.toolbar = NSToolbar(identifier: "Watchpost.titlebar")
         }

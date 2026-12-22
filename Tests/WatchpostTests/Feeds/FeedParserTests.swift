@@ -66,6 +66,20 @@ final class FeedParserTests: XCTestCase {
         ) {
             XCTAssertEqual($0 as? FeedError, .rateLimited(retryAfter: 120))
         }
+        let soon = Date().addingTimeInterval(120)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        XCTAssertThrowsError(
+            try FeedClient.check(
+                status: 429, retryAfter: formatter.string(from: soon), length: 0)
+        ) {
+            guard case .rateLimited(let seconds) = $0 as? FeedError else {
+                return XCTFail("expected rateLimited")
+            }
+            XCTAssertTrue((100...125).contains(seconds), "\(seconds)")
+        }
         XCTAssertThrowsError(
             try FeedClient.check(status: 503, retryAfter: nil, length: 0)
         ) {

@@ -66,6 +66,15 @@ final class ParserEdgeTests: XCTestCase {
         XCTAssertEqual(try parse(json).articles.count, 1)
     }
 
+    func testEnclosureImageFillsAnEmptyItem() throws {
+        let r = try parse(
+            """
+            <rss><channel><title>T</title><item><title>A</title><link>https://a.test/1</link>\
+            <enclosure url="https://a.test/p.jpg" type="image/jpeg" length="1"/></item></channel></rss>
+            """)
+        XCTAssertEqual(r.articles[0].content, #"<img src="https://a.test/p.jpg">"#)
+    }
+
     func testLeadingWhitespaceBeforeXMLDeclaration() throws {
         let r = try parse(
             "\n\n<?xml version=\"1.0\"?><rss><channel><title>T</title>\(item("A"))</channel></rss>"

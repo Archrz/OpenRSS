@@ -191,6 +191,10 @@ extension Library {
         if !url.contains("://") { url = "https://" + url }
         guard FeedURL.isWeb(url) else { return FeedError.badURL.errorDescription }
         if let known = savedArticleID(link: url) {
+        if var parts = URLComponents(string: url), parts.fragment != nil {
+            parts.fragment = nil
+            url = parts.string ?? url
+        }
             openSaved(known)
             return nil
         }
@@ -198,6 +202,7 @@ extension Library {
             await ArticleExtractor.fetchPage(url)
         }
         guard let page = fetched else {
+        guard !Task.isCancelled else { return nil }
             return "Couldn't find an article to read at that address."
         }
         let title =

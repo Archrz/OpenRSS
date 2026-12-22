@@ -8,6 +8,7 @@ struct ReadURLSheet: View {
         NSPasteboard.general.string(forType: .string)) ?? ""
     @State private var error: String?
     @State private var loading = false
+    @State private var task: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -24,7 +25,10 @@ struct ReadURLSheet: View {
             HStack {
                 if loading { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    task?.cancel()
+                    dismiss()
+                }
                     .keyboardShortcut(.cancelAction)
                 Button("Read", action: read)
                     .keyboardShortcut(.defaultAction)
@@ -40,8 +44,10 @@ struct ReadURLSheet: View {
         guard !loading else { return }
         loading = true
         error = nil
-        Task {
-            error = await library.readArticle(address)
+        task = Task {
+            let message = await library.readArticle(address)
+            guard !Task.isCancelled else { return }
+            error = message
             loading = false
             if error == nil { dismiss() }
         }

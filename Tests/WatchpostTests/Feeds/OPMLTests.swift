@@ -38,6 +38,15 @@ final class OPMLTests: XCTestCase {
         XCTAssertEqual(count, 0)
     }
 
+    func testAttributeNamesAreCaseInsensitive() async throws {
+        let library = Library(
+            databaseURL: try tempDir().appendingPathComponent("a.db")
+        ) { _ in empty() }
+        let xml = #"<OPML><body><Outline Text="A" XMLURL="https://a.com/feed"/></body></OPML>"#
+        let result = await library.importOPMLDetailed(Data(xml.utf8))
+        XCTAssertEqual(result.imported, 1)
+    }
+
     func testOPMLCapsAtTwoThousand() async throws {
         let library = Library(
             databaseURL: try tempDir().appendingPathComponent("a.db")
