@@ -1,86 +1,141 @@
 import Foundation
 
 enum ArticleTidy {
-    private static let emptyList =
-        #"<(ul|ol)\b[^>]*>(\s*<li\b[^>]*>\s*</li>)*\s*</\1>"#
-    private static let authorAvatar =
-        #"<a\b[^>]*href="[^"]*/(authors?|staff|people|profile|team)/[^"]*"[^>]*>\s*<img\b[^>]*>\s*</a>"#
-    private static let dateOnly =
-        #"(?<=^|>)\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)?[a-z]*,?\s*[A-Z][a-z]{2,8}\.? \d{1,2},? 20\d\d(,? \d{1,2}:\d{2}\s?([AP]M)?( [A-Z]{2,4})?)?\s*(?=<|$)"#
-    private static let promoCard =
-        #"<a\b[^>]*href="[^"]*"[^>]*></a>\s*(<p>\s*</p>\s*)?<img\b[^>]*>\s*(<p>\s*</p>\s*)?[^<]{0,100}?(?=<a\b|<p\b|<h\d|Disclaimer|$)"#
-    private static let footerDisclaimer =
-        #"Disclaimer\s*<p>[^<]{0,900}</p>\s*$"#
-    private static let leadingLabel =
-        #"^\s*(Join the conversation|Comments)\s*(?=<)"#
-    private static let emptyBits = #"<a\b[^>]*>\s*</a>|<p>\s*</p>"#
-    private static let commentCount =
-        #"\[\s*<a\b[^>]*>\s*\d+ comments?\s*</a>\s*\]"#
-    private static let badgeImage =
-        #"<img\b[^>]*alt="[^"]*(preferred source|add as a preferred)[^"]*"[^>]*>"#
-    private static let trailingRule = #"(<hr\s*/?>\s*)+$"#
-    private static let emptyHeading =
-        #"<h([1-6])\b[^>]*>[^<]*</h\1>\s*(?=<h[1-6]\b|$)"#
-    private static let leadingTopics =
-        #"^\s*<ul>\s*(<li>\s*<a\b[^>]*>[^<]{1,30}</a>\s*</li>\s*)+</ul>"#
-    private static let followPrompt =
-        #"<strong>\s*Follow (topics|authors)[^<]*</strong>[^<]*"#
+    struct Rule {
+        let name: String
+        let pattern: String
+        let sample: String
+        var replacement = ""
+
+        func apply(_ html: String) -> String {
+            html.replacingOccurrences(
+                of: pattern, with: replacement, options: .regularExpression)
+        }
+    }
+
+    static let strip: [Rule] = [
+        Rule(
+            name: "author avatar link",
+            pattern: #"<a\b[^>]*href="[^"]*/(authors?|staff|people|profile|team)/[^"]*"[^>]*>\s*<img\b[^>]*>\s*</a>"#,
+            sample: #"<a href="/authors/jo"><img src="a.jpg"></a>"#),
+        Rule(
+            name: "follow topics prompt",
+            pattern: #"<strong>\s*Follow (topics|authors)[^<]*</strong>[^<]*"#,
+            sample: "<strong>Follow topics</strong>"),
+        Rule(
+            name: "date line on its own",
+            pattern: #"(?<=^|>)\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)?[a-z]*,?\s*[A-Z][a-z]{2,8}\.? \d{1,2},? 20\d\d(,? \d{1,2}:\d{2}\s?([AP]M)?( [A-Z]{2,4})?)?\s*(?=<|$)"#,
+            sample: "<p>x</p>December 19, 2026<p>y</p>"),
+        Rule(
+            name: "promo card with image",
+            pattern: #"<a\b[^>]*href="[^"]*"[^>]*></a>\s*(<p>\s*</p>\s*)?<img\b[^>]*>\s*(<p>\s*</p>\s*)?[^<]{0,100}?(?=<a\b|<p\b|<h\d|Disclaimer|$)"#,
+            sample: #"<a href="x"></a><img src="y">Promo<p>next</p>"#),
+        Rule(
+            name: "trailing disclaimer",
+            pattern: #"Disclaimer\s*<p>[^<]{0,900}</p>\s*$"#,
+            sample: "Disclaimer<p>Some text</p>"),
+        Rule(
+            name: "figure without media",
+            pattern: #"<figure\b[^>]*>(?:(?!<img|<picture|<video|<iframe|<audio)[\s\S])*?</figure>"#,
+            sample: "<figure><figcaption>x</figcaption></figure>"),
+        Rule(
+            name: "leading comments label",
+            pattern: #"^\s*(Join the conversation|Comments)\s*(?=<)"#,
+            sample: "Comments <p>x</p>"),
+        Rule(
+            name: "leading topic chips",
+            pattern: #"^\s*<ul>\s*(<li>\s*<a\b[^>]*>[^<]{1,30}</a>\s*</li>\s*)+</ul>"#,
+            sample: ##"<ul><li><a href="#">AI</a></li></ul><p>x</p>"##),
+        Rule(
+            name: "comment count link",
+            pattern: #"\[\s*<a\b[^>]*>\s*\d+ comments?\s*</a>\s*\]"#,
+            sample: ##"[ <a href="#">12 comments</a> ]"##),
+        Rule(
+            name: "preferred source badge",
+            pattern: #"<img\b[^>]*alt="[^"]*(preferred source|add as a preferred)[^"]*"[^>]*>"#,
+            sample: #"<img src="a" alt="Add as a preferred source">"#),
+        Rule(
+            name: "register to keep reading banner",
+            pattern: #"(<[^/>][^>]*>\s*)*This is not a paywall\.[\s\S]*$"#,
+            sample: "<p>x</p><div><p>This is not a paywall. Log in or register for free to keep reading.</p></div>"),
+        Rule(
+            name: "empty link or paragraph",
+            pattern: #"<a\b[^>]*>\s*</a>|<p>\s*</p>"#,
+            sample: "<p></p>"),
+    ]
+
+    static let creditAsCaption = Rule(
+        name: "image credit becomes caption",
+        pattern: #"(<img\b[^>]*>)\s*([^<\s.][^<.]{1,60}/[^<.]{1,30}?)\s*(?=<|$)"#,
+        sample: #"<img src="a.jpg">Jane Doe/Reuters<p>x</p>"#,
+        replacement: "$1<figcaption>$2</figcaption>")
+
+    static let settle: [Rule] = [
+        Rule(
+            name: "empty list",
+            pattern: #"<(ul|ol)\b[^>]*>(\s*<li\b[^>]*>\s*</li>)*\s*</\1>"#,
+            sample: "<ul><li></li></ul>"),
+        Rule(
+            name: "heading with no content",
+            pattern: #"<h([1-6])\b[^>]*>[^<]*</h\1>\s*(?=<h[1-6]\b|$)"#,
+            sample: "<h2>Empty</h2><h2>Next</h2>"),
+        Rule(
+            name: "trailing horizontal rules",
+            pattern: #"(<hr\s*/?>\s*)+$"#,
+            sample: "<p>x</p><hr>"),
+    ]
+
+    static let feedFooters: [Rule] = [
+        Rule(
+            name: "forum discussion footer",
+            pattern: #"(<br\s*/?>\s*)*This article, &quot;[\s\S]*?Discuss this article</a>\s*in our forums\s*(<br\s*/?>\s*)*$"#,
+            sample: ##"<p>x</p>This article, &quot;T&quot; <a href="#">Discuss this article</a> in our forums"##),
+        Rule(
+            name: "appeared first on footer",
+            pattern: #"<p[^>]*>(?:(?!</p>)[\s\S])*?(appeared first on|first appeared on|blev først udgivet på|ble først publisert på)(?:(?!</p>)[\s\S])*</p>\s*$"#,
+            sample: "<p>x</p><p>The post A appeared first on B.</p>"),
+    ]
+
+    static let inlineStyle = Rule(
+        name: "inline style attribute",
+        pattern: #"\s+style\s*=\s*("[^"]*"|'[^']*')"#,
+        sample: #"<p style="color:red">x</p>"#)
+
+    static let gallery = Rule(
+        name: "run of images becomes a gallery",
+        pattern: #"((<figure>\s*<img\b[^>]*>\s*</figure>|<img\b[^>]*>)\s*){2,}"#,
+        sample: #"<img src="a"><img src="b">"#,
+        replacement: #"<div class="gallery">$0</div>"#)
+
+    static var allRules: [Rule] {
+        strip + [creditAsCaption] + settle + feedFooters + [inlineStyle, gallery]
+    }
+
     private static let tailHeading = try! Regex(
         #"<h[1-6]\b[^>]*>\s*(most popular|trending|related[^<]*|more from[^<]*|recommended[^<]*|you may also like|read more|latest (news|stories)|popular (posts|stories))\s*</h[1-6]>"#
     ).ignoresCase()
     private static let image = #/<img\b[^>]*>/#
-    private static let imagelessFigure =
-        #"<figure\b[^>]*>(?:(?!<img|<picture|<video|<iframe|<audio)[\s\S])*?</figure>"#
-    private static let inlineStyle = #"\s+style\s*=\s*("[^"]*"|'[^']*')"#
-
-    private static let imageCredit =
-        #"(<img\b[^>]*>)\s*([^<\s.][^<.]{1,60}/[^<.]{1,30}?)\s*(?=<|$)"#
-    private static let imageRun =
-        #"((<figure>\s*<img\b[^>]*>\s*</figure>|<img\b[^>]*>)\s*){2,}"#
-
-    private static let feedFooters = [
-        #"(<br\s*/?>\s*)*This article, &quot;[\s\S]*?Discuss this article</a>\s*in our forums\s*(<br\s*/?>\s*)*$"#,
-        #"<p[^>]*>(?:(?!</p>)[\s\S])*?(appeared first on|first appeared on|blev først udgivet på|ble først publisert på)(?:(?!</p>)[\s\S])*</p>\s*$"#,
-    ]
 
     static func forReader(_ html: String) -> String {
-        var result = clean(stripInlineStyles(html))
-        for pattern in feedFooters {
-            result = result.replacingOccurrences(
-                of: pattern, with: "", options: .regularExpression)
+        let result = feedFooters.reduce(clean(stripInlineStyles(html))) {
+            $1.apply($0)
         }
-        return result.replacingOccurrences(
-            of: imageRun, with: "<div class=\"gallery\">$0</div>",
-            options: .regularExpression)
+        return gallery.apply(result)
     }
 
     static func stripInlineStyles(_ html: String) -> String {
-        html.replacingOccurrences(
-            of: inlineStyle, with: "", options: .regularExpression)
+        inlineStyle.apply(html)
     }
 
     static func clean(_ html: String) -> String {
-        var result = html
-        for pattern in [
-            authorAvatar, followPrompt, dateOnly, promoCard, footerDisclaimer,
-            imagelessFigure, leadingLabel, leadingTopics, commentCount,
-            badgeImage, emptyBits,
-        ] {
-            result = result.replacingOccurrences(
-                of: pattern, with: "", options: .regularExpression)
-        }
-        result = result.replacingOccurrences(
-            of: imageCredit, with: "$1<figcaption>$2</figcaption>",
-            options: .regularExpression)
+        var result = strip.reduce(html) { $1.apply($0) }
+        result = creditAsCaption.apply(result)
         result = cutTail(result)
         result = dropRepeatedImages(result)
         var previous = ""
         while previous != result {
             previous = result
-            for pattern in [emptyList, emptyHeading, trailingRule] {
-                result = result.replacingOccurrences(
-                    of: pattern, with: "", options: .regularExpression)
-            }
+            result = settle.reduce(result) { $1.apply($0) }
         }
         return result
     }
@@ -111,17 +166,7 @@ enum ArticleTidy {
             }
             previous = (key, match.range.upperBound)
         }
-        for range in duplicates.reversed() {
-            result.removeSubrange(
-                result.index(
-                    result.startIndex,
-                    offsetBy: html.distance(
-                        from: html.startIndex, to: range.lowerBound))..<result
-                    .index(
-                        result.startIndex,
-                        offsetBy: html.distance(
-                            from: html.startIndex, to: range.upperBound)))
-        }
+        for range in duplicates.reversed() { result.removeSubrange(range) }
         return result
     }
 

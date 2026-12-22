@@ -39,23 +39,32 @@ extension ArticleExtractor {
         where letters(later.stringValue ?? "") != wanted
             && letters(later.stringValue ?? "").count > 15
         {
-            var top: XMLNode = later
+            var top = later
             while let parent = top.parent as? XMLElement,
                 parent.attribute(forName: "data-title-path") == nil
             {
                 top = parent
-                if paragraphLength(parent) >= minimumLength { break }
+                if tag(parent) == "aside" || paragraphLength(parent) >= minimumLength {
+                    break
+                }
             }
             let heading = letters(later.stringValue ?? "")
             let inside = letters(top.stringValue ?? "")
             if let found = inside.range(of: heading),
                 inside.distance(from: inside.startIndex, to: found.lowerBound)
                     < 150,
-                ((try? top.nodes(forXPath: ".//h1"))?.count ?? 0) <= 1
+                !isSectionHeading(later),
+                paragraphLength(root) - paragraphLength(top) >= minimumLength
             {
                 top.detach()
             }
         }
+    }
+
+    private static func isSectionHeading(_ heading: XMLElement) -> Bool {
+        heading.attribute(forName: "id") != nil
+            || ((try? heading.nodes(forXPath: ".//a[starts-with(@href, '#')]"))?
+                .isEmpty == false)
     }
 
     static func isTitleHeading(_ element: XMLElement, title: String?) -> Bool {

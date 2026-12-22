@@ -394,6 +394,27 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("tail"))
     }
 
+    func testTeaserAsideInsideTheBodyContainerDoesNotDeleteTheBody() throws {
+        let html = """
+            <html><body><main><article><hgroup><h1>The Chosen Story Title</h1></hgroup>\
+            <div class="main"><p>\(Self.storyText)</p><aside><div><article><h1><a href="/other">Another Story Teaser Heading</a></h1></article></div></aside>\
+            <p>\(Self.storyText) tail</p></div></article></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("tail"))
+        XCTAssertFalse(result.contains("Teaser"))
+    }
+
+    func testEveryTidyRuleChangesItsSampleAndLeavesPlainTextAlone() {
+        let plain = "<p>A plain paragraph with ordinary words in it.</p>"
+        for rule in ArticleTidy.allRules {
+            XCTAssertNotEqual(rule.apply(rule.sample), rule.sample, rule.name)
+            XCTAssertEqual(rule.apply(plain), plain, rule.name)
+        }
+    }
+
     func testHostileNestingDepthIsRefused() {
         let html =
             "<html><body><article>" + String(repeating: "<div>", count: 5000)
