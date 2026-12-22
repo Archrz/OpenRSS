@@ -18,7 +18,7 @@ final class SettingsFile {
         ("compact_list", Prefs.compactListKey),
         ("show_summaries", Prefs.showSummariesKey),
         ("mark_read_on_open", Prefs.markReadOnOpenKey),
-        ("hidden_browser", Prefs.browserFallbackKey),
+        ("hidden_browser", Prefs.hiddenBrowserKey),
     ]
     private static let choiceKeys = [
         (

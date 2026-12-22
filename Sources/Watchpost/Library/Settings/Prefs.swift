@@ -4,7 +4,7 @@ enum Prefs {
     static let refreshMinutes = "refreshMinutes"
     static let readerTextSize = "readerTextSize"
     static let markReadOnOpenKey = "markReadOnOpen"
-    static let browserFallbackKey = "browserFallback"
+    static let hiddenBrowserKey = "browserFallback"
 
     static let compactListKey = "compactList"
     static let showSummariesKey = "showSummaries"
@@ -30,7 +30,7 @@ enum Prefs {
         static let textSize = 17
         static let readerWidth = 0
         static let markReadOnOpen = true
-        static let browserFallback = true
+        static let hiddenBrowser = true
     }
 
     static func registerDefaults() {
@@ -46,7 +46,7 @@ enum Prefs {
             readerTextSize: Default.textSize,
             readerWidth: Default.readerWidth,
             markReadOnOpenKey: Default.markReadOnOpen,
-            browserFallbackKey: Default.browserFallback,
+            hiddenBrowserKey: Default.hiddenBrowser,
         ])
     }
 
@@ -64,9 +64,9 @@ enum Prefs {
         UserDefaults.standard.object(forKey: markReadOnOpenKey) as? Bool
             ?? Default.markReadOnOpen
     }
-    static var browserFallback: Bool {
-        UserDefaults.standard.object(forKey: browserFallbackKey) as? Bool
-            ?? Default.browserFallback
+    static var hiddenBrowser: Bool {
+        UserDefaults.standard.object(forKey: hiddenBrowserKey) as? Bool
+            ?? Default.hiddenBrowser
     }
 
     static func matches(_ entries: [String], in text: String) -> Bool {

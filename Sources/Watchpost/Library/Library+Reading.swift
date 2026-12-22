@@ -169,9 +169,7 @@ extension Library {
                 [article.id]
             ) { ($0.int(0) == 1, Int($0.int(1))) }.first) ?? (false, 0)
         let refresh = version < current && (fullPage || version > 0)
-        let textLength = stored.replacingOccurrences(
-            of: "<[^>]*>", with: "", options: .regularExpression
-        ).count
+        let textLength = stored.plainText.count
         if textLength >= 1000 && !refresh { return stored }
         if let extracted = await ArticleExtractor.fetch(
             article.link, title: article.title),

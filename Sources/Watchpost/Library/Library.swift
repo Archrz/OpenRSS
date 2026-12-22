@@ -152,6 +152,7 @@ final class Library {
     }
 
     func reload() {
+        let folder = folderName(for: selectedFeed)
         feeds =
             (try? db.query(
                 "SELECT id, url, CASE WHEN custom_title <> '' THEN custom_title ELSE title END AS shown, etag, last_modified, folder, notify, full_page FROM feeds ORDER BY shown"
@@ -163,6 +164,9 @@ final class Library {
                     notify: $0.int(6) != 0,
                     fullPage: $0.int(7) != 0)
             }) ?? []
+        if let folder {
+            selectedFeed = folders.firstIndex(of: folder).map(Library.folderID) ?? 0
+        }
         loadArticles()
     }
 

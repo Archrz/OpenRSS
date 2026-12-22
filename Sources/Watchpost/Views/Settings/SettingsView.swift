@@ -3,7 +3,7 @@ import SwiftUI
 enum SettingsCategory: String, CaseIterable {
     case general = "General"
     case appearance = "Appearance"
-    case reading = "Reading"
+    case reading = "Filtering"
     case library = "Library"
 
     var subsections: [String] {
@@ -41,8 +41,8 @@ struct SettingsView: View {
     @AppStorage(Prefs.readerWidth) var readerWidth = Prefs.Default.readerWidth
     @AppStorage(Prefs.markReadOnOpenKey) var markReadOnOpen = Prefs.Default
         .markReadOnOpen
-    @AppStorage(Prefs.browserFallbackKey) var browserFallback = Prefs.Default
-        .browserFallback
+    @AppStorage(Prefs.hiddenBrowserKey) var hiddenBrowser = Prefs.Default
+        .hiddenBrowser
 
     var body: some View {
         HStack(spacing: 0) {

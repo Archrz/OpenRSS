@@ -8,6 +8,11 @@ struct ContentView: View {
     @State private var showSidebar = true
     @AppStorage("sidebarWidth") private var sidebarWidth = 180.0
     @AppStorage("listWidth") private var listWidth = 300.0
+    @State private var available = 10_000.0
+
+    private var shownListWidth: Double {
+        min(listWidth, max(240, available - (showSidebar ? sidebarWidth + 1 : 0) - 401))
+    }
 
     var body: some View {
         @Bindable var library = library
@@ -19,13 +24,16 @@ struct ContentView: View {
                 ResizeHandle(width: $sidebarWidth, range: 150...300)
             }
             ArticleListView(leadingInset: showSidebar ? 0 : 72)
-                .frame(width: listWidth)
+                .frame(width: shownListWidth)
                 .frame(maxHeight: .infinity)
             ResizeHandle(width: $listWidth, range: 240...520)
             ReaderView()
                 .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: {
+            available = $0
+        }
         .ignoresSafeArea(.container, edges: .top)
         .background(Style.surface)
         .background(WindowConfigurator())

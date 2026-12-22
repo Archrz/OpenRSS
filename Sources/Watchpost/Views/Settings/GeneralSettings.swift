@@ -21,7 +21,7 @@ extension SettingsView {
         row(
             .general, "Hidden Browser",
             "Load sites that block automatic downloads in an invisible window."
-        ) { switchToggle($browserFallback) }
+        ) { switchToggle($hiddenBrowser) }
     }
 
     @ViewBuilder

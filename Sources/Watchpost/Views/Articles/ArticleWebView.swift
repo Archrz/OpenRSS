@@ -37,10 +37,7 @@ struct ArticleWebView: NSViewRepresentable {
     }
 
     private var readingTime: String? {
-        let words = html.replacingOccurrences(
-            of: "<[^>]*>", with: " ", options: .regularExpression
-        )
-        .split { $0.isWhitespace }.count
+        let words = html.plainText.split { $0.isWhitespace }.count
         return words < 150 ? nil : "\(max(1, words / 230)) min read"
     }
 
@@ -72,8 +69,9 @@ struct ArticleWebView: NSViewRepresentable {
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; media-src https: http:; style-src 'unsafe-inline'">
             <style>
             :root { color-scheme: \(dark ? "dark" : "light") }
-            body { background: \(Style.css(dark ? Style.surfaceDark : Style.surfaceLight)); color: \(dark ? "#e8e8ea" : "#1d1d1f"); font-size: \(textSize)px; font-family: \(fontFamily); line-height: 1.7; max-width: \(readerWidth > 0 ? "\(readerWidth)px" : "none"); margin: 32px auto; padding: 0 24px 48px }
-            h1 { font-size: 1.6em; line-height: 1.25; margin: 0 0 8px }
+            body { background: \(Style.css(dark ? Style.surfaceDark : Style.surfaceLight)); color: \(dark ? "#e8e8ea" : "#1d1d1f"); font-size: \(textSize)px; font-family: \(fontFamily); line-height: 1.7; max-width: \(readerWidth > 0 ? "\(readerWidth)px" : "none"); margin: 32px auto; padding: 0 24px 48px; overflow-wrap: break-word }
+            p, li, blockquote, h1, h2, h3, h4, h5, h6, figcaption, td, th { unicode-bidi: plaintext; text-align: start }
+            h1.title { font-size: 1.6em; line-height: 1.25; margin: 0 0 8px }
             .meta { color: \(secondary); font-size: 0.85em; margin: 0 0 32px }
             a { color: \(dark ? "#6cb6ff" : "#0066cc") }
             img { max-width: 100%; max-height: 70vh; width: auto; height: auto; object-fit: contain; border-radius: 8px }
@@ -82,21 +80,21 @@ struct ArticleWebView: NSViewRepresentable {
             .gallery { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 16px 0 }
             .gallery img, .gallery figure { flex: 1 1 220px; min-width: 0 }
             .gallery figure { margin: 0 }
-            figcaption { display: block; color: \(secondary); font-size: 0.85em }
+            figcaption { display: block; color: \(secondary); font-size: 0.85em; margin-top: 6px }
             code, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.88em }
             :not(pre) > code { padding: 0.15em 0.4em; border-radius: 5px; background: \(wash); overflow-wrap: anywhere }
             pre { overflow-x: auto; padding: 16px; margin: 24px 0; background: \(wash); border: 1px solid \(line); border-radius: 8px; line-height: 1.5; tab-size: 4; white-space: pre }
             pre code { padding: 0; background: none; font-size: 1em }
-            blockquote { margin: 24px 0; padding: 0 0 0 16px; border-left: 3px solid \(line); color: \(secondary) }
-            h2, h3, h4 { line-height: 1.3; margin: 1.8em 0 0.5em }
-            h2 { font-size: 1.35em } h3 { font-size: 1.15em } h4 { font-size: 1em }
+            blockquote { margin: 24px 0; padding: 0; padding-inline-start: 16px; border-inline-start: 3px solid \(line); color: \(secondary) }
+            h1, h2, h3, h4, h5, h6 { line-height: 1.3; margin: 1.8em 0 0.5em }
+            h1 { font-size: 1.5em } h2 { font-size: 1.35em } h3 { font-size: 1.15em } h4, h5, h6 { font-size: 1em }
             hr { border: 0; border-top: 1px solid \(line); margin: 32px 0 }
-            ul, ol { padding-left: 1.5em } li { margin: 0.3em 0 }
+            ul, ol { padding-inline-start: 1.5em } li { margin: 0.3em 0 }
             table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 24px 0 }
-            td, th { border: 1px solid \(line); padding: 8px; text-align: left; vertical-align: top }
+            td, th { border: 1px solid \(line); padding: 8px; vertical-align: top }
             th { background: \(wash) }
             </style>
-            <h1>\(article.title.htmlEscaped)</h1>
+            <h1 class="title">\(article.title.htmlEscaped)</h1>
             <p class="meta">\(byline.joined(separator: " · ").htmlEscaped)</p>
             \(body)
             """

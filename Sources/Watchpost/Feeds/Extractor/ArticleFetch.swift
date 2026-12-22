@@ -28,7 +28,7 @@ extension ArticleExtractor {
                 return page
             }
         }
-        guard Prefs.browserFallback, [401, 403, 429, 503].contains(status),
+        guard Prefs.hiddenBrowser, [401, 403, 429, 503].contains(status),
             !blockedLinks.withLock({ $0.contains(link) })
         else { return nil }
         guard let data = await BrowserFetcher.fetch(url),

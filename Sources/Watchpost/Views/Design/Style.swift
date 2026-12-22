@@ -66,6 +66,7 @@ struct BarButton: View {
         .focusEffectDisabled()
         .foregroundStyle(.secondary)
         .help(help)
+        .accessibilityLabel(help)
     }
 }
 

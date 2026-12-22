@@ -94,7 +94,7 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
         let rssAuthor = parseRSSAuthor(f["item/author"] ?? "")
         let date =
             f["item/pubDate"] ?? f["item/date"] ?? f["entry/published"]
-            ?? f["entry/updated"]
+            ?? f["entry/updated"] ?? f["item/updated"] ?? f["item/modified"]
         return ParsedArticle(
             link: f["link"] ?? f["item/link"]
                 ?? [f["item/guid"], f["entry/id"]].compactMap { $0 }.first {

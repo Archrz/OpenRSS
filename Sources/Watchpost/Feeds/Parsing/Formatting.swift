@@ -85,7 +85,7 @@ extension String {
         var text = self
         for _ in 0..<3 {
             let next = text.replacingOccurrences(
-                of: #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br)\b[^>]*>"#,
+                of: #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br|div|p)\b[^>]*>"#,
                 with: "", options: [.regularExpression, .caseInsensitive]
             ).entitiesDecoded
             if next == text { break }

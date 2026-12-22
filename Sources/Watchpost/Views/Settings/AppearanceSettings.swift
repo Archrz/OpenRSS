@@ -5,7 +5,7 @@ extension SettingsView {
     var appearanceSection: some View {
         heading(.appearance, "Theme")
         row(
-            .appearance, "Theme Mode",
+            .appearance, "Theme",
             "Follow the system, or always use light or dark."
         ) {
             choice($appearance, [("System", 0), ("Light", 1), ("Dark", 2)])

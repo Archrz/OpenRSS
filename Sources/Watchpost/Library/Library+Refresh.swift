@@ -107,6 +107,7 @@ extension Library {
         count: Int, firstTitle: String, alerts: [String]
     ) {
         let alertWords = Prefs.alertWords
+        let mutedWords = Prefs.mutedWords
         let now = Date().sqlText
         let known = try db.query(
             "SELECT count(*) FROM articles WHERE feed_id = ?", [feed.id]
@@ -131,7 +132,9 @@ extension Library {
             for article in articles where FeedURL.isWeb(article.link) {
                 let summary = summarize(article.content)
                 let text = "\(article.title) \(summary)".lowercased()
-                let alert = known > 0 && Prefs.matches(alertWords, in: text)
+                let muted = Prefs.matches(mutedWords, in: text)
+                let alert =
+                    known > 0 && !muted && Prefs.matches(alertWords, in: text)
                 try db.run(
                     """
                     INSERT OR IGNORE INTO articles(feed_id, link, title, author, author_email, pub_date, summary, content, fetched_at, alert)
@@ -144,7 +147,7 @@ extension Library {
                         summary, article.content, now, alert ? 1 : 0,
                     ]
                 )
-                if db.changes > 0, known > 0 {
+                if db.changes > 0, known > 0, !muted {
                     added.count += 1
                     if added.firstTitle.isEmpty {
                         added.firstTitle = article.title
