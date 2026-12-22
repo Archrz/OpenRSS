@@ -158,6 +158,7 @@ final class ParserEdgeTests: XCTestCase {
 
     func testInvisibleEntitiesAreDecoded() {
         XCTAssertEqual(summarize("a&zwnj;b&shy;c"), "a\u{200C}b\u{AD}c")
+        XCTAssertEqual("a&ensp;b&emsp;c".entitiesDecoded, "a\u{2002}b\u{2003}c")
     }
 
     func testXHTMLContentKeepsMarkup() throws {

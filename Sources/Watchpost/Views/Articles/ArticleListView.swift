@@ -20,6 +20,7 @@ struct ArticleListView: View {
                         rows(section.articles)
                     }
                 }
+                moreRow
             }
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "jkmso u/r")) {
@@ -157,6 +158,22 @@ struct ArticleListView: View {
         } else {
             title.padding(.top, 8).selectionDisabled()
                 .listRowSeparator(.hidden)
+        }
+    }
+
+    @ViewBuilder
+    private var moreRow: some View {
+        let hidden = library.hiddenCount
+        if hidden > 0 {
+            Button("Show \(min(hidden, Library.pageSize)) more · \(hidden) not shown") {
+                library.listLimit += Library.pageSize
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .selectionDisabled()
+            .listRowSeparator(.hidden)
         }
     }
 

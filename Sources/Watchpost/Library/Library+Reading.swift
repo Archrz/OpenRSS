@@ -61,10 +61,13 @@ extension Library {
     var daySections: [(title: String, articles: [Article])] {
         if selectedFeed == Library.digestID && !isSearching {
             let groups = Dictionary(grouping: visibleArticles, by: \.feedTitle)
-            return groups.keys.sorted().map { ($0, groups[$0] ?? []) }
+            let perFeed = max(20, listLimit / 15)
+            return groups.keys.sorted().map {
+                ($0, Array((groups[$0] ?? []).prefix(perFeed)))
+            }
         }
         let calendar = Calendar.current
-        let groups = Dictionary(grouping: visibleArticles) { article in
+        let groups = Dictionary(grouping: visibleArticles.prefix(listLimit)) { article in
             article.pubDate.map { calendar.startOfDay(for: $0) }
                 ?? Date.distantPast
         }

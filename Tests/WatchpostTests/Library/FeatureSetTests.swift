@@ -283,7 +283,7 @@ final class SearchQualityTests: XCTestCase {
         return library
     }
 
-    private func titles(_ library: Library, _ query: String) -> [String] {
+    private func titles(_ library: Library, _ query: String) async -> [String] {
         library.query = query
         await library.search()
         return library.results.map(\.article.title)
@@ -294,7 +294,8 @@ final class SearchQualityTests: XCTestCase {
             article("https://q.test/1", "Critical vulnerabilities found in router"),
             article("https://q.test/2", "Cooking pasta"),
         ])
-        XCTAssertEqual(titles(library, "vulnerab"), ["Critical vulnerabilities found in router"])
+        let found1 = await titles(library, "vulnerab")
+        XCTAssertEqual(found1, ["Critical vulnerabilities found in router"])
     }
 
     func testTitleMatchOutranksBodyMatchAndNewerWinsTies() async throws {
@@ -305,7 +306,8 @@ final class SearchQualityTests: XCTestCase {
             link: "https://q.test/title", title: "Kubernetes explained", author: "", authorEmail: "",
             pubDate: Date().addingTimeInterval(-86400 * 200), content: "<p>other text</p>")
         let library = try await library([body, titled])
-        XCTAssertEqual(titles(library, "kubernetes"), ["Kubernetes explained", "Weekly roundup"])
+        let found2 = await titles(library, "kubernetes")
+        XCTAssertEqual(found2, ["Kubernetes explained", "Weekly roundup"])
         let newer = article("https://q.test/new", "Rust release notes", hoursAgo: 1)
         let older = article("https://q.test/old", "Rust release notes", hoursAgo: 24 * 90)
         let tie = try await self.library([older, newer])
@@ -320,7 +322,8 @@ final class SearchQualityTests: XCTestCase {
             article("https://q.test/ja", "ノジマが顧客情報の漏えいを発表"),
             article("https://q.test/en", "Weather today"),
         ])
-        XCTAssertEqual(titles(library, "顧客情報"), ["ノジマが顧客情報の漏えいを発表"])
+        let found3 = await titles(library, "顧客情報")
+        XCTAssertEqual(found3, ["ノジマが顧客情報の漏えいを発表"])
     }
 }
 
@@ -329,9 +332,11 @@ final class SearchQualityTests: XCTestCase {
             article("https://q.test/a", "Android security patch released"),
             article("https://q.test/b", "Cooking pasta"),
         ])
-        XCTAssertEqual(titles(library, "andriod"), ["Android security patch released"])
+        let found4 = await titles(library, "andriod")
+        XCTAssertEqual(found4, ["Android security patch released"])
         XCTAssertEqual(library.correction, "android")
-        XCTAssertEqual(titles(library, "zzzzzz"), [])
+        let found5 = await titles(library, "zzzzzz")
+        XCTAssertEqual(found5, [])
         XCTAssertNil(library.correction)
     }
 
@@ -340,4 +345,27 @@ final class SearchQualityTests: XCTestCase {
         XCTAssertNil(editDistance("cat", "elephant", limit: 2))
         XCTAssertEqual(editDistance("receive", "recieve", limit: 2), 1)
     }
+
+@MainActor
+final class ListLimitTests: XCTestCase {
+    func testLongListsShowAPageAtATimeAndTheCacheFollowsChanges() async throws {
+        let items = (0..<350).map {
+            article("https://l.test/\($0)", "Story \($0)", hoursAgo: Double($0) / 100)
+        }
+        let library = Library(databaseURL: try tempDB()) { _ in
+            FetchResult(title: "L", articles: items)
+        }
+        _ = await library.addFeed("https://l.test/feed")
+        library.selectedFeed = 0
+        XCTAssertEqual(library.visibleArticles.count, 350)
+        XCTAssertEqual(library.daySections.flatMap(\.articles).count, Library.pageSize)
+        XCTAssertEqual(library.hiddenCount, 350 - Library.pageSize)
+        library.listLimit += Library.pageSize
+        XCTAssertEqual(library.hiddenCount, 0)
+        XCTAssertEqual(library.daySections.flatMap(\.articles).count, 350)
+        library.setRead(library.articles[0].id, true)
+        library.unreadOnly = true
+        XCTAssertEqual(library.visibleArticles.count, 349)
+    }
+}
 

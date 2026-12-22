@@ -5,8 +5,10 @@ import Foundation
 final class Library {
     let db: Database
     var feeds: [Feed] = []
-    var articles: [Article] = []
-    var results: [SearchResult] = []
+    var articles: [Article] = [] { didSet { generation += 1 } }
+    var results: [SearchResult] = [] { didSet { generation += 1 } }
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var visibleCache: (key: String, value: [Article])?
     var unread: [Int64: Int] = [:]
     var failures: [Int64: String] = [:]
     var articleTotal = 0
@@ -35,8 +37,14 @@ final class Library {
         }
     }
 
+    static let pageSize = 300
+    var listLimit = Library.pageSize
+
     var selectedFeed: Int64 = 0 {
-        didSet { loadArticles() }
+        didSet {
+            listLimit = Library.pageSize
+            loadArticles()
+        }
     }
 
     var selectedArticle: Int64? {
@@ -93,14 +101,24 @@ final class Library {
 
     var visibleArticles: [Article] {
         let muted = Prefs.mutedWords
+        let key =
+            "\(generation)|\(isSearching)|\(unreadOnly)|\(unreadOnly ? selectedArticle ?? 0 : 0)|\(muted)"
+        if let cache = visibleCache, cache.key == key { return cache.value }
         let shown = (isSearching ? results.map(\.article) : articles).filter {
             article in
             let text = "\(article.title) \(article.summary)".lowercased()
             return !Prefs.matches(muted, in: text)
         }
-        if isSearching { return shown }
-        return unreadOnly
-            ? shown.filter { !$0.read || $0.id == selectedArticle } : shown
+        let value =
+            isSearching || !unreadOnly
+            ? shown : shown.filter { !$0.read || $0.id == selectedArticle }
+        visibleCache = (key, value)
+        return value
+    }
+
+    var hiddenCount: Int {
+        isSearching || selectedFeed == Library.digestID
+            ? 0 : max(0, visibleArticles.count - listLimit)
     }
 
     var totalUnread: Int { unread.values.reduce(0, +) }

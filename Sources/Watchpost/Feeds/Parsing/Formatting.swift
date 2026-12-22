@@ -63,7 +63,8 @@ extension String {
         "uacute": "ú", "agrave": "à", "egrave": "è", "auml": "ä", "ouml": "ö",
         "uuml": "ü", "ntilde": "ñ", "oslash": "ø", "aring": "å",
         "ccedil": "ç", "szlig": "ß", "zwnj": "\u{200C}", "zwj": "\u{200D}",
-        "shy": "\u{AD}", "thinsp": "\u{2009}",
+        "shy": "\u{AD}", "thinsp": "\u{2009}", "ensp": "\u{2002}",
+        "emsp": "\u{2003}",
     ]
 
     var entitiesDecoded: String {
