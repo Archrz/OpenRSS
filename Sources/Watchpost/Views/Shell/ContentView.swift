@@ -68,7 +68,7 @@ struct ContentView: View {
             do { try await Task.sleep(for: .milliseconds(150)) } catch {
                 return
             }
-            library.search()
+            await library.search()
         }
     }
 }

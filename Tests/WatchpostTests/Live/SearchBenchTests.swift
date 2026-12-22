@@ -59,7 +59,7 @@ final class SearchBenchTests: XCTestCase {
                 guard let query = make(article) else { continue }
                 library.query = query
                 let start = Date()
-                library.search()
+                await library.search()
                 score.millis += Date().timeIntervalSince(start) * 1000
                 score.count += 1
                 if let rank = library.results.firstIndex(where: { $0.article.id == article.id }) {

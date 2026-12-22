@@ -30,11 +30,14 @@ struct SidebarStatusBar: View {
 
     @ViewBuilder
     private var status: some View {
-        if library.isRefreshing {
+        switch (library.isRefreshing, library.lastRefreshed) {
+        case (true, _):
             ProgressView().controlSize(.small).scaleEffect(0.7)
             Text("Refreshing…")
-        } else if let updated = library.lastRefreshed {
+        case (false, let updated?):
             Text("Updated \(updated, format: .relative(presentation: .named))")
+        case (false, nil):
+            EmptyView()
         }
     }
 }

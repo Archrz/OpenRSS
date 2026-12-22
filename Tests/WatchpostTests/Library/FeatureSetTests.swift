@@ -251,13 +251,13 @@ final class SearchOperatorTests: XCTestCase {
         }
         _ = await library.addFeed("https://s.test/feed")
         library.query = "cve+android -windows"
-        library.search()
+        await library.search()
         XCTAssertEqual(library.results.map(\.article.title), ["Android CVE patched"])
     }
         XCTAssertEqual(library.searchPrompt, "Search all articles")
         library.selectedFeed = Library.starredID
         XCTAssertEqual(library.searchPrompt, "Search Starred")
-        library.search()
+        await library.search()
         XCTAssertTrue(library.results.isEmpty)
 }
 
@@ -274,7 +274,7 @@ final class SearchQualityTests: XCTestCase {
 
     private func titles(_ library: Library, _ query: String) -> [String] {
         library.query = query
-        library.search()
+        await library.search()
         return library.results.map(\.article.title)
     }
 
@@ -300,7 +300,7 @@ final class SearchQualityTests: XCTestCase {
         let tie = try await self.library([older, newer])
         library.query = ""
         tie.query = "rust release"
-        tie.search()
+        await tie.search()
         XCTAssertEqual(tie.results.map(\.article.link), ["https://q.test/new", "https://q.test/old"])
     }
 

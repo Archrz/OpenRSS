@@ -10,13 +10,16 @@ struct ReaderView: View {
     @State private var translateTrigger = 0
     @State private var translating = false
     @State private var translateID: Int64?
+    @State private var needsTranslation = false
 
     var body: some View {
         VStack(spacing: 0) {
             actionBar
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .translating(trigger: translateTrigger, texts: translationTexts) {
+        .translating(
+            trigger: translateTrigger, texts: translating ? translationTexts : []
+        ) {
             result in
             guard let id = translateID, id == library.selectedArticle else {
                 return
@@ -48,12 +51,9 @@ struct ReaderView: View {
         return [title] + ArticleTranslate.blocks(in: shown)
     }
 
-    private var needsTranslation: Bool {
-        guard #available(macOS 15, *), let shown = shownHTML,
-            let title = library.selectedArticle.flatMap(library.fullArticle)?
-                .article.title
-        else { return false }
-        return !ArticleTranslate.isLikelyEnglish(title + " " + shown.plainText)
+    private func isForeign(title: String, html: String) -> Bool {
+        guard #available(macOS 15, *) else { return false }
+        return !ArticleTranslate.isLikelyEnglish(title + " " + html.plainText)
     }
 
     private func toggleTranslation() {
@@ -175,6 +175,7 @@ struct ReaderView: View {
                 translated = nil
                 translating = false
                 translateID = nil
+                needsTranslation = false
             }
             .onChange(of: showOriginal) {
                 translated = nil
@@ -184,7 +185,11 @@ struct ReaderView: View {
             .task(id: id) {
                 let html = await library.readableContent(
                     for: full.article, stored: full.content)
-                if !Task.isCancelled { loaded = (id, html) }
+                if !Task.isCancelled {
+                    loaded = (id, html)
+                    needsTranslation = isForeign(
+                        title: full.article.title, html: html)
+                }
             }
         } else {
             ContentUnavailableView(

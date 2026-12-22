@@ -89,14 +89,17 @@ extension Library {
             failures[feed.id] = nil
             backoff[feed.id] = nil
             if !fetched.notModified, let added = try? store(fetched, in: feed) {
-                if let hit = added.alerts.first {
+                switch added.alerts.first {
+                case let hit?:
                     Notifier.post(
                         feed: "Matching articles", count: added.alerts.count,
                         firstTitle: hit)
-                } else if feed.notify, added.count > 0 {
+                case nil where feed.notify && added.count > 0:
                     Notifier.post(
                         feed: feed.title, count: added.count,
                         firstTitle: added.firstTitle)
+                default:
+                    break
                 }
             }
         }

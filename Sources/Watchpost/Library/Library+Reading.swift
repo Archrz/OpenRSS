@@ -70,17 +70,14 @@ extension Library {
         }
         let oldest = SortOrder.isOldestFirst()
         return groups.keys.sorted(by: oldest ? (<) : (>)).map { day in
-            let title: String
-            if day == .distantPast {
-                title = "Undated"
-            } else if calendar.isDateInToday(day) {
-                title = "Today"
-            } else if calendar.isDateInYesterday(day) {
-                title = "Yesterday"
-            } else {
-                title = day.formatted(
-                    .dateTime.weekday(.wide).month(.wide).day())
-            }
+            let title =
+                switch day {
+                case .distantPast: "Undated"
+                case _ where calendar.isDateInToday(day): "Today"
+                case _ where calendar.isDateInYesterday(day): "Yesterday"
+                default:
+                    day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+                }
             let articles = groups[day] ?? []
             return (title, oldest ? articles.reversed() : articles)
         }

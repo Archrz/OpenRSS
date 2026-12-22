@@ -11,17 +11,32 @@ extension Library {
         savedSearches.removeAll { $0 == text }
     }
 
-    func search() {
-        let words = keywords(in: query)
-        guard !words.isEmpty else {
+    func search() async {
+        let text = query
+        guard !keywords(in: text).isEmpty else {
             results = []
             correction = nil
             return
         }
+        let found = await runSearch(text)
+        guard !Task.isCancelled, text == query else { return }
+        if found.isEmpty, let fixed = corrected(text) {
+            let retry = await runSearch(fixed)
+            guard !Task.isCancelled, text == query else { return }
+            results = retry
+            correction = retry.isEmpty ? nil : fixed
+        } else {
+            results = found
+            correction = nil
+        }
+    }
+
+    private func runSearch(_ text: String) async -> [SearchResult] {
+        let words = keywords(in: text)
         func quoted(_ word: String) -> String {
             "\"" + word.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
-        let excluded = exclusions(in: query)
+        let excluded = exclusions(in: text)
         let scope = scope(for: selectedFeed)
         let latin = words.filter { !$0.contains(where: \.isCJK) }
         let cjk = words.filter { $0.contains(where: \.isCJK) }
@@ -79,18 +94,11 @@ extension Library {
                 candidates.append(candidate)
             }
         }
-        results = rank(candidates, keywords: words, excluding: excluded, scores: scores)
-        if results.isEmpty, !correcting, let fixed = corrected(query) {
-            correcting = true
-            defer { correcting = false }
-            let original = query
-            query = fixed
-            search()
-            query = original
-            correction = results.isEmpty ? nil : fixed
-        } else if !correcting {
-            correction = nil
-        }
+        let pending = candidates
+        let weights = scores
+        return await Task.detached(priority: .userInitiated) {
+            rank(pending, keywords: words, excluding: excluded, scores: weights)
+        }.value
     }
 
     private func corrected(_ text: String) -> String? {

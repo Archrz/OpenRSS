@@ -201,14 +201,15 @@ struct ArticleListView: View {
         } else if library.isSearching && library.results.isEmpty {
             ContentUnavailableView.search(text: library.query)
         } else if library.visibleArticles.isEmpty {
-            if library.isRefreshing {
+            switch (library.isRefreshing, library.unreadOnly && !library.articles.isEmpty) {
+            case (true, _):
                 ContentUnavailableView(
                     "Loading articles", systemImage: "arrow.clockwise")
-            } else if library.unreadOnly && !library.articles.isEmpty {
+            case (false, true):
                 ContentUnavailableView(
                     "You're all caught up", systemImage: "checkmark.circle",
                     description: Text("No unread articles here."))
-            } else {
+            case (false, false):
                 ContentUnavailableView(
                     "No articles", systemImage: "tray",
                     description: Text("Refresh to check for new articles."))
