@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 @main
@@ -14,6 +15,8 @@ struct WatchpostApp: App {
     init() {
         Prefs.registerDefaults()
         PageCleaner.prepare()
+        NSApplication.shared.applicationIconImage = Bundle.main.image(
+            forResource: "AppIcon")
     }
 
     var body: some Scene {
@@ -25,6 +28,13 @@ struct WatchpostApp: App {
                 .preferredColorScheme(scheme)
         }
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Watchpost") {
+                    NSApplication.shared.orderFrontStandardAboutPanel(options: [
+                        .version: ""
+                    ])
+                }
+            }
             CommandGroup(after: .newItem) {
                 Button("Refresh All") { Task { await library.refreshAll() } }
                     .keyboardShortcut("r")
