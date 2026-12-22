@@ -17,6 +17,7 @@ struct WatchpostApp: App {
         PageCleaner.prepare()
         NSApplication.shared.applicationIconImage = Bundle.main.image(
             forResource: "AppIcon")
+        Task { await UpdateChecker.check(manual: false) }
     }
 
     var body: some Scene {
@@ -33,6 +34,9 @@ struct WatchpostApp: App {
                     NSApplication.shared.orderFrontStandardAboutPanel(options: [
                         .version: ""
                     ])
+                }
+                Button("Check for Updates…") {
+                    Task { await UpdateChecker.check(manual: true) }
                 }
             }
             CommandGroup(after: .newItem) {
