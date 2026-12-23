@@ -264,6 +264,42 @@ final class ExtractorTests: XCTestCase {
     private static let storyText = String(
         repeating: "A real sentence about the story goes here. ", count: 8)
 
+    func testShortArticleInAnAdLabelledBodyIsKept() throws {
+        let body = String(repeating: "A short news story with real facts. ", count: 14)
+        let html = """
+            <html><body><main><article><header><h1>Short News Title</h1></header>\
+            <div class="post__content-body advert__autofill_content"><p>\(body)</p></div>\
+            </article></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Short News Title"))
+        XCTAssertTrue(result.contains("short news story"))
+    }
+
+    func testAdLabelledBlockBesideALongArticleIsStillDropped() throws {
+        let html = """
+            <html><body><main><article><h1>Long News Title</h1><p>\(Self.storyText)</p>\
+            <p>\(Self.storyText) more</p>\
+            <div class="advert-box"><p>\(String(repeating: "Buy this amazing product today. ", count: 14))</p></div>\
+            </article></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Long News Title"))
+        XCTAssertTrue(result.contains("real sentence"))
+        XCTAssertFalse(result.contains("amazing product"))
+    }
+
+    func testStreamedReactSegmentIsNotTreatedAsHidden() throws {
+        let html = """
+            <html><body><div class="shell"><nav><a href="/">Home</a></nav><template id="B:0"></template></div>\
+            <div hidden id="S:0"><article><h1>Streamed Story Title</h1>\
+            <p>\(Self.storyText)</p><p>\(Self.storyText) more</p></article></div></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "Streamed Story Title"))
+        XCTAssertTrue(result.contains("real sentence"))
+    }
+
     func testElementsHiddenByThePageAreDropped() throws {
         let html = """
             <html><body><div><div x-cloak><p>\(String(repeating: "Join our club today for perks and more. ", count: 3))</p></div>\

@@ -93,8 +93,12 @@ extension ArticleExtractor {
         guard labelled else { return false }
         let ownsTitle = element.attribute(forName: "data-title-path") != nil
         let paragraphs = paragraphLength(element)
+        let holdsPage =
+            (minimumLength..<Limit.labelled).contains(paragraphs)
+            && paragraphs * 10
+                >= (element.rootDocument?.rootElement().map(paragraphLength) ?? 0) * 7
         let small =
-            paragraphs < Limit.labelled
+            paragraphs < Limit.labelled && !holdsPage
             && (!ownsTitle
                 || paragraphs * Limit.ownTitleShare < element.trimmedText.count)
         let comments = !words.isDisjoint(with: ["comments", "comment"]) && !ownsTitle
@@ -112,6 +116,10 @@ extension ArticleExtractor {
     }
 
     private static func isHiddenByPage(_ element: XMLElement) -> Bool {
+        let id = element.attribute(forName: "id")?.stringValue ?? ""
+        if id.range(of: #"^S:\d+$"#, options: .regularExpression) != nil {
+            return false
+        }
         let style = element.attribute(forName: "style")?.stringValue ?? ""
         return ["hidden", "x-cloak"].contains { element.attribute(forName: $0) != nil }
             || element.attribute(forName: "aria-hidden")?.stringValue == "true"
