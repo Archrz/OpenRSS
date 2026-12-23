@@ -1,4 +1,4 @@
-<p align="center"><img src="packaging/macos/icon.png" width="128" alt="Watchpost icon"></p>
+<p align="center"><img src="packaging/macos/icon.png" width="256" alt="Watchpost icon"></p>
 
 <h1 align="center">Watchpost</h1>
 
