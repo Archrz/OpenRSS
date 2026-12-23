@@ -1,3 +1,4 @@
+import SearchSyntax
 import XCTest
 
 @testable import Watchpost
@@ -352,6 +353,37 @@ final class SearchQualityTests: XCTestCase {
         let found5 = await titles(library, "zzzzzz")
         XCTAssertEqual(found5, [])
         XCTAssertNil(library.correction)
+    }
+
+    func testOperatorsFilterTheAppSearch() async throws {
+        let library = try await library([
+            article("https://q.test/1", "Android patch", hoursAgo: 1),
+            article("https://q.test/2", "Android flaw", hoursAgo: 24 * 40),
+            article("https://q.test/3", "Cooking pasta", hoursAgo: 2),
+        ])
+        let id = { (title: String) in library.articles.first { $0.title == title }!.id }
+        library.setStarred(id("Android flaw"), true)
+        library.setRead(id("Android patch"), true)
+        let recent = await titles(library, "android after:7d")
+        XCTAssertEqual(recent, ["Android patch"])
+        let old = await titles(library, "android before:7d")
+        XCTAssertEqual(old, ["Android flaw"])
+        let starred = await titles(library, "android is:starred")
+        XCTAssertEqual(starred, ["Android flaw"])
+        let unread = await titles(library, "android is:unread")
+        XCTAssertEqual(unread, ["Android flaw"])
+        let read = await titles(library, "is:read")
+        XCTAssertEqual(read, ["Android patch"])
+        let inFeed = await titles(library, "android feed:Q")
+        XCTAssertEqual(Set(inFeed), ["Android patch", "Android flaw"])
+        let noFeed = await titles(library, "android feed:zzz")
+        XCTAssertEqual(noFeed, [])
+        let alone = await titles(library, "after:7d")
+        XCTAssertEqual(Set(alone), ["Android patch", "Cooking pasta"])
+        let typo = await titles(library, "andriod is:starred")
+        XCTAssertEqual(typo, ["Android flaw"])
+        XCTAssertEqual(library.correction, "android is:starred")
+        XCTAssertTrue(library.isSearching)
     }
 
     func testEditDistance() {

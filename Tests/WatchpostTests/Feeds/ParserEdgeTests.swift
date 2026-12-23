@@ -119,6 +119,18 @@ final class ParserEdgeTests: XCTestCase {
         }
     }
 
+    func testTwoDigitYearsMeanThisCentury() {
+        let year = { (raw: String) -> Int? in
+            parseDate(raw).map {
+                Calendar(identifier: .gregorian).component(
+                    .year, from: $0)
+            }
+        }
+        XCTAssertEqual(year("Fri, 18 Dec 26 21:00:59 -0500"), 2026)
+        XCTAssertEqual(year("Fri, 18 Dec 2026 21:00:59 -0500"), 2026)
+        XCTAssertEqual(year("Monday, 02-Jan-06 15:04:05 GMT"), 2006)
+    }
+
     func testAtomRelativeAndMultipleLinks() throws {
         let r = try parse(
             """

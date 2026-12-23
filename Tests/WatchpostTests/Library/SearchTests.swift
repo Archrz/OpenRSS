@@ -1,3 +1,4 @@
+import SearchSyntax
 import XCTest
 
 @testable import Watchpost
@@ -77,5 +78,29 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(keywords(in: "claude+code-"), ["claude+code"])
         XCTAssertEqual(keywords(in: "zero-day"), ["zero-day"])
         XCTAssertTrue(Prefs.matches(["claude+code-"], in: "claude code is out"))
+    }
+
+    func testOperatorsAreSeparatedFromKeywords() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let parsed = SearchQuery(
+            #"android+cve -sponsored feed:"Bleeping Computer" after:2026-12-01 before:7d is:unread is:starred"#,
+            now: now)
+        XCTAssertEqual(parsed.keywords, ["android+cve"])
+        XCTAssertEqual(parsed.exclusions, ["sponsored"])
+        XCTAssertEqual(parsed.feed, "Bleeping Computer")
+        XCTAssertEqual(parsed.after, "2026-12-01")
+        XCTAssertEqual(parsed.before, "2027-01-08T08:00:00Z")
+        XCTAssertEqual(parsed.unread, true)
+        XCTAssertTrue(parsed.starred)
+        XCTAssertEqual(
+            parsed.match, #"(("android"* AND "cve"*)) NOT "sponsored""#)
+    }
+
+    func testUnknownOperatorsStayKeywordsAndFiltersAloneAreAQuery() {
+        XCTAssertEqual(SearchQuery("is:weird after:soon").keywords, ["is weird", "after soon"])
+        XCTAssertTrue(SearchQuery("-windows").isEmpty)
+        XCTAssertFalse(SearchQuery("is:starred").isEmpty)
+        XCTAssertNil(SearchQuery("is:starred").match)
+        XCTAssertEqual(SearchQuery("x is:read").conditions.sql, " AND a.read = 1")
     }
 }

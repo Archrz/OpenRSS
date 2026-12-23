@@ -35,11 +35,15 @@ func parseDate(_ raw: String) -> Date? {
         )
         .replacingOccurrences(
             of: #"\s*\n\s*"#, with: "", options: .regularExpression)
-    if let date = isoDate.date(from: text) ?? isoDateFractional.date(from: text)
-    {
-        return date
-    }
-    return rfcDates.lazy.compactMap { $0.date(from: text) }.first
+    guard
+        let date = isoDate.date(from: text) ?? isoDateFractional.date(
+            from: text)
+            ?? rfcDates.lazy.compactMap({ $0.date(from: text) }).first
+    else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    return calendar.component(.year, from: date) < 100
+        ? calendar.date(byAdding: .year, value: 2000, to: date) : date
 }
 
 extension String {
@@ -86,7 +90,8 @@ extension String {
         var text = self
         for _ in 0..<3 {
             let next = text.replacingOccurrences(
-                of: #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br|div|p)\b[^>]*>"#,
+                of:
+                    #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br|div|p)\b[^>]*>"#,
                 with: "", options: [.regularExpression, .caseInsensitive]
             ).entitiesDecoded
             if next == text { break }

@@ -25,6 +25,20 @@ final class DatabaseTests: XCTestCase {
         XCTAssertEqual(starred, [1])
     }
 
+    func testYearZeroDatesFromTwoDigitYearsAreRepaired() throws {
+        let path = NSTemporaryDirectory() + UUID().uuidString + ".db"
+        let first = try Database(path: path)
+        try first.run("INSERT INTO feeds(id, url, title) VALUES(1, ?, ?)", ["https://c.test/feed", "C"])
+        for (link, date) in [("a", "0026-12-18T21:00:59Z"), ("b", "2026-12-18T21:00:59Z"), ("c", "")] {
+            try first.run(
+                "INSERT INTO articles(feed_id, link, title, pub_date, fetched_at) VALUES(1, ?, ?, ?, ?)",
+                [link, link, date, Date().sqlText])
+        }
+        let reopened = try Database(path: path)
+        let dates = try reopened.query("SELECT pub_date FROM articles ORDER BY link") { $0.text(0) }
+        XCTAssertEqual(dates, ["2026-12-18T21:00:59Z", "2026-12-18T21:00:59Z", ""])
+    }
+
     func testDatabaseRoundTripAndSearchIndex() throws {
         let path = NSTemporaryDirectory() + UUID().uuidString + ".db"
         let db = try Database(path: path)

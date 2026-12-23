@@ -1,87 +1,10 @@
 import Foundation
+import SearchSyntax
 
 struct SearchResult {
     var article: Article
     var matched: Int
     var total: Int
-}
-
-func normalizeForSearch(_ text: String) -> String {
-    var result = ""
-    result.reserveCapacity(text.utf8.count)
-    var gap = false
-    for character in text.lowercased().folding(options: .diacriticInsensitive, locale: nil) {
-        if character.isLetter || character.isNumber || character == "-" {
-            if gap && !result.isEmpty { result.append(" ") }
-            gap = false
-            result.append(character)
-        } else {
-            gap = true
-        }
-    }
-    return result
-}
-
-func editDistance(_ a: String, _ b: String, limit: Int) -> Int? {
-    let a = Array(a), b = Array(b)
-    if abs(a.count - b.count) > limit { return nil }
-    var previous = Array(0...b.count)
-    var beforePrevious = previous
-    for i in 1...max(a.count, 1) where i <= a.count {
-        var current = [i] + Array(repeating: 0, count: b.count)
-        for j in 1...max(b.count, 1) where j <= b.count {
-            let cost = a[i - 1] == b[j - 1] ? 0 : 1
-            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
-            if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
-                current[j] = min(current[j], beforePrevious[j - 2] + 1)
-            }
-        }
-        beforePrevious = previous
-        previous = current
-    }
-    let distance = previous[b.count]
-    return distance <= limit ? distance : nil
-}
-
-private func term(_ text: String) -> String {
-    normalizeForSearch(text).trimmingCharacters(in: CharacterSet(charactersIn: "- "))
-}
-
-func tokens(in query: String) -> [(text: String, quoted: Bool)] {
-    query.matches(of: #/"([^"]+)"|([^\s,]+)/#).map {
-        ($0.output.1.map(String.init) ?? String($0.output.2 ?? ""), $0.output.1 != nil)
-    }
-}
-
-func keywords(in query: String) -> [String] {
-    tokens(in: query).compactMap { token in
-        if token.quoted {
-            let word = term(token.text)
-            return word.count > 1 ? word : nil
-        }
-        if token.text.hasPrefix("-") { return nil }
-        let parts = token.text.split(separator: "+")
-            .map { term(String($0)) }
-            .filter { $0.count > 1 }
-        return parts.isEmpty ? nil : parts.joined(separator: "+")
-    }
-}
-
-func exclusions(in query: String) -> [String] {
-    tokens(in: query).compactMap { token in
-        guard !token.quoted, token.text.hasPrefix("-") else { return nil }
-        let word = term(String(token.text.dropFirst()))
-        return word.count > 1 ? word : nil
-    }
-}
-
-extension Character {
-    var isCJK: Bool {
-        unicodeScalars.contains {
-            (0x3040...0x30FF).contains($0.value)
-                || (0x3400...0x9FFF).contains($0.value)
-        }
-    }
 }
 
 func rank(
