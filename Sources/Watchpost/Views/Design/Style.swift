@@ -84,26 +84,25 @@ struct SidebarRow<Content: View>: View {
     @State private var hovering = false
 
     var body: some View {
-        Button(action: action) {
-            content
-                .padding(.horizontal, Style.space8)
-                .frame(
-                    maxWidth: .infinity, minHeight: Style.rowHeight,
-                    alignment: .leading
-                )
-                .background(
-                    RoundedRectangle(cornerRadius: Style.radius)
-                        .fill(
-                            selected
-                                ? Color.accentColor.opacity(Style.washStrong)
-                                : hovering
-                                    ? Color.accentColor.opacity(Style.washSoft)
-                                    : .clear)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        content
+            .padding(.horizontal, Style.space8)
+            .frame(
+                maxWidth: .infinity, minHeight: Style.rowHeight,
+                alignment: .leading
+            )
+            .background(
+                RoundedRectangle(cornerRadius: Style.radius)
+                    .fill(
+                        selected
+                            ? Color.accentColor.opacity(Style.washStrong)
+                            : hovering
+                                ? Color.accentColor.opacity(Style.washSoft)
+                                : .clear)
+            )
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .accessibilityAddTraits(.isButton)
+            .onHover { hovering = $0 }
     }
 }
 
