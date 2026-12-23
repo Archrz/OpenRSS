@@ -96,6 +96,18 @@ final class SearchTests: XCTestCase {
             parsed.match, #"(("android"* AND "cve"*)) NOT "sponsored""#)
     }
 
+    func testAuthorSiteAndTitleOperatorsBecomeFilters() {
+        let query = SearchQuery(#"patch author:"Troy Hunt" site:www.GitHub.com title:zero"#)
+        XCTAssertEqual(query.keywords, ["patch"])
+        XCTAssertEqual(query.author, "Troy Hunt")
+        XCTAssertEqual(query.site, "github.com")
+        XCTAssertEqual(query.title, "zero")
+        let sql = query.conditions
+        XCTAssertTrue(sql.sql.contains("a.author LIKE ?") && sql.sql.contains("a.link LIKE ?"))
+        XCTAssertEqual(sql.args, ["%Troy Hunt%", "%://github.com/%", "%.github.com/%", "%zero%"])
+        XCTAssertFalse(SearchQuery("author:troy").isEmpty)
+    }
+
     func testUnknownOperatorsStayKeywordsAndFiltersAloneAreAQuery() {
         XCTAssertEqual(SearchQuery("is:weird after:soon").keywords, ["is weird", "after soon"])
         XCTAssertTrue(SearchQuery("-windows").isEmpty)

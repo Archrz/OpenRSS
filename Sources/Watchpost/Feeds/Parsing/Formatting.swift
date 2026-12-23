@@ -71,7 +71,8 @@ extension String {
     ]
 
     var entitiesDecoded: String {
-        replacing(#/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#) { match in
+        guard contains("&") else { return self }
+        return replacing(#/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#) { match in
             let name = String(match.output.1)
             guard name.hasPrefix("#") else {
                 return Self.namedEntities[name] ?? String(match.output.0)

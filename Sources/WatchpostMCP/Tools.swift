@@ -2,7 +2,7 @@ import Foundation
 
 let syntax = """
     Query syntax: words match any of them; a+b requires both; "exact phrase"; -word excludes; \
-    feed:name; after:2026-12-01 or after:30d; before:2026-12-01; is:unread, is:read or is:starred. \
+    feed:name; author:name; site:example.com; title:word; after:2026-12-01 or after:30d; before:2026-12-01; is:unread, is:read or is:starred. \
     Example: android+cve after:30d is:unread -sponsored
     """
 

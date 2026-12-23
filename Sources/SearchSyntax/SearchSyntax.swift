@@ -45,6 +45,9 @@ public struct SearchQuery {
     public private(set) var keywords: [String] = []
     public private(set) var exclusions: [String] = []
     public private(set) var feed: String?
+    public private(set) var author: String?
+    public private(set) var site: String?
+    public private(set) var title: String?
     public private(set) var after: String?
     public private(set) var before: String?
     public private(set) var unread: Bool?
@@ -54,7 +57,7 @@ public struct SearchQuery {
 
     public init(_ text: String, now: Date = Date()) {
         rest = text
-        let found = text.matches(of: #/(?i)\b(feed|after|before|is):("[^"]+"|[^\s,]+)/#)
+        let found = text.matches(of: #/(?i)\b(feed|author|site|title|after|before|is):("[^"]+"|[^\s,]+)/#)
         var ranges: [Range<String.Index>] = []
         for match in found {
             let value = match.output.2.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
@@ -62,6 +65,15 @@ public struct SearchQuery {
             switch match.output.1.lowercased() {
             case "feed":
                 feed = value
+                recognized = !value.isEmpty
+            case "author":
+                author = value
+                recognized = !value.isEmpty
+            case "site":
+                site = value.lowercased().replacingOccurrences(of: "www.", with: "")
+                recognized = !value.isEmpty
+            case "title":
+                title = value
                 recognized = !value.isEmpty
             case "after":
                 after = Self.date(value, now: now)
@@ -125,6 +137,18 @@ public struct SearchQuery {
         if let feed {
             sql += " AND (f.title LIKE ? OR f.custom_title LIKE ?)"
             args += ["%\(feed)%", "%\(feed)%"]
+        }
+        if let author {
+            sql += " AND a.author LIKE ?"
+            args.append("%\(author)%")
+        }
+        if let site {
+            sql += " AND (a.link LIKE ? OR a.link LIKE ?)"
+            args += ["%://\(site)/%", "%.\(site)/%"]
+        }
+        if let title {
+            sql += " AND a.title LIKE ?"
+            args.append("%\(title)%")
         }
         if let after {
             sql += " AND a.pub_date >= ?"

@@ -184,14 +184,14 @@ enum ArticleExtractor {
         options: [.caseInsensitive, .dotMatchesLineSeparators])
 
     static func dropCodeLineNumbers(_ html: String) -> String {
-        guard html.localizedCaseInsensitiveContains("<table") else { return html }
+        guard html.containsIgnoringASCIICase("<table") else { return html }
         return numberedCodeTable.stringByReplacingMatches(
             in: html, range: NSRange(html.startIndex..., in: html),
             withTemplate: "<pre><code>$1</code></pre>")
     }
 
     static func flattenCodeLines(_ html: String) -> String {
-        guard html.contains("<div") || html.contains("<DIV") else {
+        guard html.containsIgnoringASCIICase("<div") else {
             return html
         }
         var result = html
@@ -201,7 +201,7 @@ enum ArticleExtractor {
                 continue
             }
             let inner = String(result[body])
-            guard inner.range(of: "<div", options: .caseInsensitive) != nil
+            guard inner.containsIgnoringASCIICase("<div")
             else { continue }
             let flat = codeLineSteps.reduce(inner) { $1.0.replace(in: $0, with: $1.1) }
             result.replaceSubrange(body, with: flat)
@@ -223,9 +223,9 @@ enum ArticleExtractor {
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 
     private static func normalize(_ html: String) -> String {
-        normalizeSteps.reduce(flattenCodeLines(dropCodeLineNumbers(html))) { text, step in
-            step.0.replace(in: text, with: step.1)
-        }
+        let buffer = NSMutableString(string: flattenCodeLines(dropCodeLineNumbers(html)))
+        for step in normalizeSteps { step.0.replace(in: buffer, with: step.1) }
+        return buffer as String
     }
 
     static func letters(_ text: String) -> String {
