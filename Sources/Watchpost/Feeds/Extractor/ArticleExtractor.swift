@@ -2,8 +2,16 @@ import Foundation
 
 enum ArticleExtractor {
     @TaskLocal static var keepIntroHeader = false
+    @TaskLocal static var showStreamedSegments = false
 
     static func extract(from data: Data, title: String? = nil) -> String? {
+        extractOnce(from: data, title: title)
+            ?? $showStreamedSegments.withValue(true) {
+                extractOnce(from: data, title: title)
+            }
+    }
+
+    private static func extractOnce(from data: Data, title: String?) -> String? {
         guard let plain = run(data, title: title) else { return nil }
         guard data.range(of: Data("<header".utf8)) != nil else { return plain }
         let rich = $keepIntroHeader.withValue(true) { run(data, title: title) }
@@ -30,13 +38,20 @@ enum ArticleExtractor {
         prune(root, title: title)
         var scores: [Scored] = []
         _ = score(root, into: &scores)
-        guard let container = bestContainer(in: scoresInsideArticle(scores))
+        guard let container = bestContainer(in: scoresInsideArticle(scores)),
+            !showStreamedSegments || isInsideStreamedSegment(container)
         else { return nil }
         var state = SerializeState()
         return ArticleTidy.clean(
             (introHeader(before: container) + (container.children ?? []))
                 .map { serialize($0, state: &state) }
                 .joined())
+    }
+
+    private static func isInsideStreamedSegment(_ element: XMLElement) -> Bool {
+        sequence(first: element as XMLNode, next: \.parent).contains {
+            ($0 as? XMLElement).map(isStreamedSegment) ?? false
+        }
     }
 
     private static func introHeader(before container: XMLElement) -> [XMLNode] {

@@ -300,6 +300,14 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(result.contains("real sentence"))
     }
 
+    func testStreamedSegmentsSpreadAcrossThePageGiveNoArticle() throws {
+        let html = """
+            <html><body><div hidden id="S:0"><p>\(Self.storyText)</p></div>\
+            <div hidden id="S:1"><p>\(Self.storyText) jobs</p></div></body></html>
+            """
+        XCTAssertNil(ArticleExtractor.extract(from: Data(html.utf8), title: "Some Title"))
+    }
+
     func testElementsHiddenByThePageAreDropped() throws {
         let html = """
             <html><body><div><div x-cloak><p>\(String(repeating: "Join our club today for perks and more. ", count: 3))</p></div>\

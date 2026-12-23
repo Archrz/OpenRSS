@@ -115,11 +115,13 @@ extension ArticleExtractor {
             || textRules.contains { text.count <= $0.limit && $0.matches(text) }
     }
 
+    static func isStreamedSegment(_ element: XMLElement) -> Bool {
+        (element.attribute(forName: "id")?.stringValue ?? "")
+            .range(of: #"^S:\d+$"#, options: .regularExpression) != nil
+    }
+
     private static func isHiddenByPage(_ element: XMLElement) -> Bool {
-        let id = element.attribute(forName: "id")?.stringValue ?? ""
-        if id.range(of: #"^S:\d+$"#, options: .regularExpression) != nil {
-            return false
-        }
+        if showStreamedSegments && isStreamedSegment(element) { return false }
         let style = element.attribute(forName: "style")?.stringValue ?? ""
         return ["hidden", "x-cloak"].contains { element.attribute(forName: $0) != nil }
             || element.attribute(forName: "aria-hidden")?.stringValue == "true"
