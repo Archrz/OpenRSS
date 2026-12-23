@@ -23,19 +23,23 @@ A native Mac RSS reader. Your feeds and articles stay on your Mac, and you can s
 
 ## Use it with an AI assistant
 
-Watchpost comes with `watchpost-mcp`, a small read-only [MCP](https://modelcontextprotocol.io) server. It lets an AI assistant search and read your articles, so you can ask things like "how many Android CVEs did my feeds mention this month?". It can't change anything. The articles it returns go to whichever assistant you connect.
+Watchpost comes with `watchpost-mcp`, a small read-only [MCP](https://modelcontextprotocol.io) server. It lets any AI assistant that supports MCP search and read your articles, so you can ask things like "how many Android CVEs did my feeds mention this month?". It can't change anything. The articles it returns go to whichever assistant you connect, so a local model keeps them on your Mac.
 
-For Claude Code:
+It runs on your Mac as a local program, so it works with apps that can start one (desktop assistants, code editors, local-model apps). Assistants that only run in a web page can't use it.
+
+Give your assistant this command:
 
 ```
-claude mcp add watchpost -- /Applications/Watchpost.app/Contents/MacOS/watchpost-mcp
+/Applications/Watchpost.app/Contents/MacOS/watchpost-mcp
 ```
 
-For Claude Desktop, add this to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+Most apps want it as a JSON entry in their MCP settings, which looks like this:
 
 ```
 {"mcpServers": {"watchpost": {"command": "/Applications/Watchpost.app/Contents/MacOS/watchpost-mcp"}}}
 ```
+
+Some have a command instead. For Claude Code that is `claude mcp add watchpost -- /Applications/Watchpost.app/Contents/MacOS/watchpost-mcp`. Where the settings live is different in every app, so check its MCP docs. I've only tried it with Claude Code. Other apps should work the same way but haven't been tested.
 
 If you built the app yourself, use the path inside your own `Watchpost.app`. Set `WATCHPOST_DB` to point it at a different database.
 
