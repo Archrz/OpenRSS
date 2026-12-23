@@ -16,7 +16,7 @@ extension ArticleExtractor {
 
         let text = element.trimmedText
         if blockTags.contains(tag), text.count <= 300, !state.seen.isEmpty,
-            text.firstMatch(of: paywallPhrases) != nil
+            paywallPhrases.found(in: text)
         {
             state.cutOff = true
             return ""
@@ -30,7 +30,7 @@ extension ArticleExtractor {
 
         switch tag {
         case "pre":
-            inner.replace(#/\s*(<\/code>)?\s*$/#) { String($0.output.1 ?? "") }
+            inner = trailingCodeClose.replace(in: inner, with: "$1")
             return "<pre>\(inner)</pre>"
         case "a":
             let href = safeURL(element.attribute(forName: "href")?.stringValue)
@@ -91,7 +91,7 @@ extension ArticleExtractor {
         var output = ""
         var run = ""
         func paragraphs(_ text: String) {
-            for piece in text.split(separator: #/(?:<br>\s*){2,}/#) {
+            for piece in doubleBreak.split(text) {
                 for part in sentenceLines(String(piece)) {
                     let trimmed = Self.edgeBreaks.stringByReplacingMatches(
                         in: part, range: NSRange(part.startIndex..., in: part), withTemplate: "")
@@ -109,10 +109,10 @@ extension ArticleExtractor {
         func flush() {
             defer { run = "" }
             var cursor = run.startIndex
-            for image in run.matches(of: #/<img\b[^>]*>/#) {
-                paragraphs(String(run[cursor..<image.range.lowerBound]))
-                output += run[image.range]
-                cursor = image.range.upperBound
+            for image in imageTag.ranges(in: run) {
+                paragraphs(String(run[cursor..<image.lowerBound]))
+                output += run[image]
+                cursor = image.upperBound
             }
             paragraphs(String(run[cursor...]))
         }
@@ -146,7 +146,7 @@ extension ArticleExtractor {
         let set = (image.attributes ?? []).first {
             ["srcset", "data-srcset"].contains(($0.name ?? "").lowercased())
         }?.stringValue
-        let candidates = (set ?? "").split(separator: #/,\s+/#).compactMap {
+        let candidates = srcsetComma.split(set ?? "").compactMap {
             entry -> (url: String, width: Int)? in
             let parts = entry.split(
                 separator: " ", omittingEmptySubsequences: true)
@@ -166,6 +166,18 @@ extension ArticleExtractor {
             .url
     }
 
+    private static let trailingCodeClose = try! NSRegularExpression(pattern: #"\s*(</code>)?\s*$"#)
+    private static let doubleBreak = try! NSRegularExpression(pattern: #"(?:<br>\s*){2,}"#)
+    private static let breakTag = try! NSRegularExpression(pattern: #"<br>\s*"#)
+    private static let imageTag = try! NSRegularExpression(pattern: #"<img\b[^>]*>"#)
+    private static let srcsetComma = try! NSRegularExpression(pattern: #",\s+"#)
+    private static let inlinePairs = ["i", "em", "b", "strong", "a", "sup", "sub", "code", "span"].map {
+        (
+            try! NSRegularExpression(pattern: "<\($0)[\\s>]"),
+            try! NSRegularExpression(pattern: "</\($0)>")
+        )
+    }
+    private static let edgeSpaces = try! NSRegularExpression(pattern: "^(%20)+|(%20)+$")
     private static let edgeBreaks = try! NSRegularExpression(pattern: #"^(\s|<br>)+|(\s|<br>)+$"#)
     private static let anyTag = try! NSRegularExpression(pattern: "<[^>]+>")
 
@@ -173,7 +185,7 @@ extension ArticleExtractor {
         guard text.contains("<br") else { return [text] }
         var lines: [String] = []
         var current = ""
-        let parts = text.split(separator: #/<br>\s*/#, omittingEmptySubsequences: true)
+        let parts = breakTag.split(text)
         for (index, part) in parts.enumerated() {
             current += current.isEmpty ? String(part) : "<br>" + part
             if index == parts.count - 1 {
@@ -192,16 +204,17 @@ extension ArticleExtractor {
     }
 
     private static func hasNoOpenTags(_ html: String) -> Bool {
-        ["i", "em", "b", "strong", "a", "sup", "sub", "code", "span"].allSatisfy {
-            html.matches(of: try! Regex("<\($0)[\\s>]")).count
-                <= html.matches(of: try! Regex("</\($0)>")).count
+        Self.inlinePairs.allSatisfy { open, close in
+            open.numberOfMatches(in: html, range: NSRange(html.startIndex..., in: html))
+                <= close.numberOfMatches(in: html, range: NSRange(html.startIndex..., in: html))
         }
     }
 
     private static func safeURL(_ raw: String?) -> String? {
         guard
-            let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines)
-                .replacing(#/^(%20)+|(%20)+$/#, with: ""),
+            let value = raw.map({
+                edgeSpaces.replace(in: $0.trimmingCharacters(in: .whitespacesAndNewlines))
+            }),
             !value.isEmpty
         else { return nil }
         let lowered = value.lowercased()

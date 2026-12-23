@@ -72,18 +72,11 @@ extension ArticleExtractor {
         try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     }
     static let junkSource = junkSources.map(\.pattern).joined(separator: "|")
-    static let junkPhrases = try! Regex(junkSource).ignoresCase()
-    static let junkPhrasesICU = icu(junkSource)
-    static let accessPhrasesSource = #"preview view of this article|thank you for your patience|already a subscriber|want all of the times|checking your access"#
-    static let accessPhrases = try! Regex(accessPhrasesSource).ignoresCase()
-    static let accessPhrasesICU = icu(accessPhrasesSource)
-    static let paywallPhrases = try! Regex(
+    static let junkPhrases = icu(junkSource)
+    static let accessPhrases = icu(#"preview view of this article|thank you for your patience|already a subscriber|want all of the times|checking your access"#)
+    static let paywallPhrases = icu(
         #"må være abonnent|allerede abonnent|læs videre for|for å lese resten|resten av artikkelen|subscribe to (continue|read)|to continue reading|(sign|log) in to (continue|read)|subscribers only|subscriber-only"#
-    ).ignoresCase()
-    static let authorBioSource = #"\b(is|was) (an?|the) [^.]{0,60}\b(writer|reporter|editor|journalist|columnist|contributor|correspondent)\b|\b(has|have) (been )?(reporting|writing|published over|covered)\b|\bI cover\b"#
-    static let authorBio = try! Regex(authorBioSource).ignoresCase()
-    static let authorBioICU = icu(authorBioSource)
-    static let boilerplateSource = #"^(if you buy something from a link|we may (earn|receive) a commission|as an amazon associate)|^(published|updated|posted)\b[^.]{0,60}\b20\d\d|^(advertisement|sponsored|promoted|story continues|subscribe\b|sign up (for|to)|join (our|the) (newsletter|community)|join [\d,+]+|follow us|free daily newsletter|get our newsletter|read (more|next):?|related (articles|stories|posts|reading)\b|like this:|← back)"#
-    static let boilerplate = try! Regex(boilerplateSource).ignoresCase()
-    static let boilerplateICU = icu(boilerplateSource)
+    )
+    static let authorBio = icu(#"\b(is|was) (an?|the) [^.]{0,60}\b(writer|reporter|editor|journalist|columnist|contributor|correspondent)\b|\b(has|have) (been )?(reporting|writing|published over|covered)\b|\bI cover\b"#)
+    static let boilerplate = icu(#"^(if you buy something from a link|we may (earn|receive) a commission|as an amazon associate)|^(published|updated|posted)\b[^.]{0,60}\b20\d\d|^(advertisement|sponsored|promoted|story continues|subscribe\b|sign up (for|to)|join (our|the) (newsletter|community)|join [\d,+]+|follow us|free daily newsletter|get our newsletter|read (more|next):?|related (articles|stories|posts|reading)\b|like this:|← back)"#)
 }

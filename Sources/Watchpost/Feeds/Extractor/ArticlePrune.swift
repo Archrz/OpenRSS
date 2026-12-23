@@ -29,10 +29,10 @@ extension ArticleExtractor {
 
     private static let textRules:
         [(name: String, limit: Int, matches: (String) -> Bool)] = [
-            ("boilerplate opener", 400, { boilerplateICU.found(in: $0, anchored: true) }),
-            ("promo or subscribe phrase", 1000, { junkPhrasesICU.found(in: $0) }),
-            ("access notice", 300, { accessPhrasesICU.found(in: $0) }),
-            ("author bio", 1200, { authorBioICU.found(in: $0) }),
+            ("boilerplate opener", 400, { boilerplate.found(in: $0, anchored: true) }),
+            ("promo or subscribe phrase", 1000, { junkPhrases.found(in: $0) }),
+            ("access notice", 300, { accessPhrases.found(in: $0) }),
+            ("author bio", 1200, { authorBio.found(in: $0) }),
         ]
 
     private static func isNoise(_ element: XMLElement) -> Bool {
@@ -56,18 +56,16 @@ extension ArticleExtractor {
 
     private static func isNoisyForm(_ element: XMLElement) -> Bool {
         let action = element.attribute(forName: "action")?.stringValue ?? ""
-        switch action.range(
-            of: "comment|login|search|subscribe|newsletter|signup|reply",
-            options: [.regularExpression, .caseInsensitive])
-        {
-        case .some: return true
-        case .none:
-            let own = paragraphLength(element)
-            let page =
-                element.rootDocument?.rootElement().map(paragraphLength) ?? 0
-            return own * 10 < page * 7 || own < Limit.form
-        }
+        if noisyFormAction.found(in: action) { return true }
+        let own = paragraphLength(element)
+        let page = element.rootDocument?.rootElement().map(paragraphLength) ?? 0
+        return own * 10 < page * 7 || own < Limit.form
     }
+
+    private static let noisyFormAction = try! NSRegularExpression(
+        pattern: "comment|login|search|subscribe|newsletter|signup|reply", options: [.caseInsensitive])
+    private static let streamedSegmentID = try! NSRegularExpression(pattern: #"^S:\d+$"#)
+    private static let displayNone = try! NSRegularExpression(pattern: #"display\s*:\s*none"#)
 
     static func isIntroHeader(_ element: XMLElement) -> Bool {
         keepIntroHeader && paragraphLength(element) >= Limit.introHeader
@@ -155,8 +153,7 @@ extension ArticleExtractor {
     }
 
     static func isStreamedSegment(_ element: XMLElement) -> Bool {
-        (element.attribute(forName: "id")?.stringValue ?? "")
-            .range(of: #"^S:\d+$"#, options: .regularExpression) != nil
+        streamedSegmentID.found(in: element.attribute(forName: "id")?.stringValue ?? "")
     }
 
     private static func isHiddenByPage(_ element: XMLElement) -> Bool {
@@ -166,8 +163,7 @@ extension ArticleExtractor {
             element.attribute(forName: $0) != nil
         }
             || element.attribute(forName: "aria-hidden")?.stringValue == "true"
-            || style.range(
-                of: #"display\s*:\s*none"#, options: .regularExpression) != nil
+            || displayNone.found(in: style)
     }
 
     private static func linkDensity(_ element: XMLElement) -> Double {
@@ -187,13 +183,5 @@ extension ArticleExtractor {
         let result = measure(element, insideLink: false)
         return result.total == 0
             ? 0 : Double(result.linked) / Double(result.total)
-    }
-}
-
-extension NSRegularExpression {
-    func found(in text: String, anchored: Bool = false) -> Bool {
-        firstMatch(
-            in: text, options: anchored ? [.anchored] : [],
-            range: NSRange(text.startIndex..., in: text)) != nil
     }
 }

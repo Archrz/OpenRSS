@@ -58,11 +58,20 @@ enum ArticleExtractor {
 
     private static func imageKey(_ url: String) -> String {
         let name = url.split(separator: "?").first.map(String.init) ?? url
-        return (name.split(separator: "/").last.map(String.init) ?? name)
-            .lowercased()
-            .replacing(#/-\d+x\d+/#, with: "")
-            .replacing(#/\.\w+$/#, with: "")
+        let file = (name.split(separator: "/").last.map(String.init) ?? name).lowercased()
+        return imageSuffix.replace(in: imageSize.replace(in: file))
     }
+
+    private static let codeLineSteps: [(NSRegularExpression, String)] = [
+        (#"(?is)<button\b.*?</button>"#, ""),
+        (#"(?i)<div\b[^>]*>"#, ""),
+        (#"(?i)</div>"#, "\u{1}"),
+        ("\u{1}+", "\n"),
+    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+    private static let imageSize = try! NSRegularExpression(pattern: #"-\d+x\d+"#)
+    private static let imageSuffix = try! NSRegularExpression(pattern: #"\.\w+$"#)
+    private static let charset = try! NSRegularExpression(
+        pattern: #"charset\s*=\s*["']?([\w-]+)"#, options: [.caseInsensitive])
 
     private static let declaredImage = try! NSRegularExpression(
         pattern:
@@ -150,11 +159,8 @@ enum ArticleExtractor {
     static func decode(_ data: Data) -> String {
         if let text = String(data: data, encoding: .utf8) { return text }
         let head = String(decoding: data.prefix(2048), as: UTF8.self)
-        if let name = head.firstMatch(
-            of: #/charset\s*=\s*["']?([\w-]+)/#.ignoresCase())?.output.1
-        {
-            let encoding = CFStringConvertIANACharSetNameToEncoding(
-                String(name) as CFString)
+        if let name = charset.captures(in: head).first {
+            let encoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
             if encoding != kCFStringEncodingInvalidId,
                 let text = String(
                     data: data,
@@ -197,22 +203,7 @@ enum ArticleExtractor {
             let inner = String(result[body])
             guard inner.range(of: "<div", options: .caseInsensitive) != nil
             else { continue }
-            let flat =
-                inner
-                .replacingOccurrences(
-                    of: #"(?is)<button\b.*?</button>"#, with: "",
-                    options: .regularExpression
-                )
-                .replacingOccurrences(
-                    of: #"(?i)<div\b[^>]*>"#, with: "",
-                    options: .regularExpression
-                )
-                .replacingOccurrences(
-                    of: #"(?i)</div>"#, with: "\u{1}",
-                    options: .regularExpression
-                )
-                .replacingOccurrences(
-                    of: "\u{1}+", with: "\n", options: .regularExpression)
+            let flat = codeLineSteps.reduce(inner) { $1.0.replace(in: $0, with: $1.1) }
             result.replaceSubrange(body, with: flat)
         }
         return result
@@ -233,8 +224,7 @@ enum ArticleExtractor {
 
     private static func normalize(_ html: String) -> String {
         normalizeSteps.reduce(flattenCodeLines(dropCodeLineNumbers(html))) { text, step in
-            step.0.stringByReplacingMatches(
-                in: text, range: NSRange(text.startIndex..., in: text), withTemplate: step.1)
+            step.0.replace(in: text, with: step.1)
         }
     }
 

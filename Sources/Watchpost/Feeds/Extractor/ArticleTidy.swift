@@ -17,8 +17,7 @@ enum ArticleTidy {
         }
 
         func apply(_ html: String) -> String {
-            regex.stringByReplacingMatches(
-                in: html, range: NSRange(html.startIndex..., in: html), withTemplate: replacement)
+            regex.replace(in: html, with: replacement)
         }
     }
 
@@ -170,15 +169,28 @@ enum ArticleTidy {
 
     private static let tailLabels =
         #"most popular|trending( now)?|related( articles| stories| posts| content| coverage)?|you (may|might) also like|read (more|next|also)|up next|next up|see also|latest (news|stories|videos)|popular (posts|stories)|upcoming events|our sponsors|sponsors|more stories|top stories|don.t miss|sur le même thème|à lire aussi|lesen sie auch|mehr zum thema|weiterlesen|siehe auch|lee también|leia também|veja também|leggi anche|lees ook|læs også|les også|läs även|lue myös|article list|latest articles|recent (posts|articles)|more articles|related reading|further reading|most (read|viewed)|more on this topic|keep reading|suggested( for you| stories| articles| news| reads)?|أخبار مقترحة|اقرأ أيضا|اقرأ أيضاً|قد يعجبك"#
-    private static let tailHeading = try! Regex(
-        #"<h[1-6]\b[^>]*>\s*(?:"# + tailLabels + #"|related[^<]*|more from[^<]*|recommended[^<]*|suggested[^<]*)\s*</h[1-6]>"#
-    ).ignoresCase()
-    private static let tailLabel = try! Regex(
-        #"<p\b[^>]*>\s*(?:<(?:strong|b|em)>\s*)?(?:"# + tailLabels + #")\s*:?\s*(?:</(?:strong|b|em)>\s*)?</p>"#
-    ).ignoresCase()
-    private static let image = #/<img\b[^>]*>/#
-    private static let carouselList = try! Regex(
+    private static func regex(_ pattern: String, _ options: NSRegularExpression.Options = []) -> NSRegularExpression {
+        try! NSRegularExpression(pattern: pattern, options: options)
+    }
+    private static let tailHeading = regex(
+        #"<h[1-6]\b[^>]*>\s*(?:"# + tailLabels + #"|related[^<]*|more from[^<]*|recommended[^<]*|suggested[^<]*)\s*</h[1-6]>"#,
+        .caseInsensitive)
+    private static let tailLabel = regex(
+        #"<p\b[^>]*>\s*(?:<(?:strong|b|em)>\s*)?(?:"# + tailLabels + #")\s*:?\s*(?:</(?:strong|b|em)>\s*)?</p>"#,
+        .caseInsensitive)
+    private static let image = regex(#"<img\b[^>]*>"#)
+    private static let carouselList = regex(
         #"<ul\b[^>]*>\s*(?:<li\b[^>]*>\s*(?:<figure\b[^>]*>\s*)?<img\b[^>]*>\s*(?:<figcaption\b[^>]*>[^<]*</figcaption>\s*)?(?:</figure>\s*)?</li>\s*)+</ul>"#)
+    private static let listItem = regex(#"<li\b[\s\S]*?</li>"#)
+    private static let paragraph = regex(#"<p\b[^>]*>([\s\S]*?)</p>"#)
+    private static let anyTag = regex(#"<[^>]+>"#)
+    private static let anchorText = regex(#"<a\b[^>]*>([^<]*)</a>"#)
+    private static let listOpen = regex(#"<li\b"#)
+    private static let linkedListItem = regex(#"<li\b[^>]*>\s*<a\b"#)
+    private static let linkOnlyParagraph = regex(#"<p\b[^>]*>\s*(?:<a\b[^>]*>[^<]*</a>\s*)+</p>"#)
+    private static let lineBreak = regex(#"<br\s*/?>"#)
+    private static let attributes = Dictionary(
+        uniqueKeysWithValues: ["src", "alt"].map { ($0, regex("\\b\($0)=\"([^\"]*)\"")) })
 
     static func forReader(_ html: String) -> String {
         let result = feedFooters.reduce(clean(stripInlineStyles(html))) {
@@ -206,15 +218,14 @@ enum ArticleTidy {
     }
 
     private static func prose(_ tail: Substring) -> Int {
-        String(tail).replacing(#/<li\b[\s\S]*?<\/li>/#, with: "").matches(of: #/<p\b[^>]*>([\s\S]*?)<\/p>/#).reduce(0) {
-            let piece = String($1.output.1)
-            let text = piece.replacing(#/<[^>]+>/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines).count
-            let linked = piece.matches(of: #/<a\b[^>]*>([^<]*)<\/a>/#).reduce(0) { $0 + $1.output.1.count }
-            return $0 + (linked * 2 < text ? text : 0)
+        paragraph.captures(in: listItem.replace(in: String(tail))).reduce(0) { total, piece in
+            let text = anyTag.replace(in: piece).trimmingCharacters(in: .whitespacesAndNewlines).count
+            let linked = anchorText.captures(in: piece).reduce(0) { $0 + $1.count }
+            return total + (linked * 2 < text ? text : 0)
         }
     }
 
-    private static let promoHeading = try! Regex(
+    private static let promoHeading = regex(
         #"<h[1-6]\b[^>]*>\s*<a\b[^>]*href="[^"]*utm_[^"]*"[^>]*>[^<]*</a>\s*</h[1-6]>"#)
 
     private static func cutTail(_ html: String) -> String {
@@ -223,11 +234,11 @@ enum ArticleTidy {
             html.distance(from: html.startIndex, to: index) * 100 > total * percent
         }
         var cut = html.endIndex
-        let headings = html.matches(of: tailHeading)
-        if let heading = headings.last(where: { after(40, $0.range.lowerBound) }) {
-            cut = heading.range.lowerBound
+        let headings = tailHeading.ranges(in: html)
+        if let heading = headings.last(where: { after(40, $0.lowerBound) }) {
+            cut = heading.lowerBound
         }
-        let labels = (headings.map(\.range) + html.matches(of: tailLabel).map(\.range))
+        let labels = (headings + tailLabel.ranges(in: html))
             .sorted { $0.lowerBound < $1.lowerBound }
         let label = labels.first {
             let rest = html[$0.upperBound...]
@@ -235,10 +246,10 @@ enum ArticleTidy {
                 && (prose(rest) < 500 || rest.drop(while: \.isWhitespace).hasPrefix("<ul"))
         }
         if let label { cut = min(cut, label.lowerBound) }
-        if let promo = html.matches(of: promoHeading).last(where: {
-            after(50, $0.range.lowerBound) && prose(html[$0.range.upperBound...]) < 600
+        if let promo = promoHeading.ranges(in: html).last(where: {
+            after(50, $0.lowerBound) && prose(html[$0.upperBound...]) < 600
         }) {
-            var start = promo.range.lowerBound
+            var start = promo.lowerBound
             let head = html[..<start]
             if let image = head.range(of: "<img", options: .backwards),
                 head[image.lowerBound...].filter({ $0 == "<" }).count == 1
@@ -250,41 +261,46 @@ enum ArticleTidy {
         return String(html[..<cut])
     }
 
-    private static let codeParagraph = try! Regex(
-        #"<p>\s*<code>((?:(?!</code>).)*?<br\s*/?>(?:(?!</code>).)*?)</code>\s*</p>"#
-    ).dotMatchesNewlines()
+    private static let codeParagraph = regex(
+        #"<p>\s*<code>((?:(?!</code>).)*?<br\s*/?>(?:(?!</code>).)*?)</code>\s*</p>"#,
+        .dotMatchesLineSeparators)
 
     private static func blockCode(_ html: String) -> String {
-        html.replacing(codeParagraph) { match in
-            let lines = String(match.output[1].substring ?? "")
-                .replacing(#/<br\s*/?>/#, with: "\n")
+        var result = html
+        for match in codeParagraph.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+            guard let whole = Range(match.range, in: result), let inner = Range(match.range(at: 1), in: result)
+            else { continue }
+            let lines = lineBreak.replace(in: String(result[inner]), with: "\n")
                 .trimmingCharacters(in: .newlines)
-            return "<pre><code>\(lines)</code></pre>"
+            result.replaceSubrange(whole, with: "<pre><code>\(lines)</code></pre>")
         }
+        return result
     }
 
     private static func dropLeadingMenu(_ html: String) -> String {
         var firstProse = html.startIndex
         var from = html.startIndex
-        while let match = html[from...].firstMatch(of: #/<p\b[^>]*>([\s\S]*?)<\/p>/#) {
-            let piece = String(match.output.1)
-            let text = piece.replacing(#/<[^>]+>/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines).count
-            let linked = piece.matches(of: #/<a\b[^>]*>([^<]*)<\/a>/#).reduce(0) { $0 + $1.output.1.count }
+        while let match = paragraph.firstMatch(in: html, range: NSRange(from..., in: html)),
+            let whole = Range(match.range, in: html), let inner = Range(match.range(at: 1), in: html)
+        {
+            let piece = String(html[inner])
+            let text = anyTag.replace(in: piece).trimmingCharacters(in: .whitespacesAndNewlines).count
+            let linked = anchorText.captures(in: piece).reduce(0) { $0 + $1.count }
             if text >= 100 && linked * 2 < text {
-                firstProse = match.range.lowerBound
+                firstProse = whole.lowerBound
                 break
             }
-            from = match.range.upperBound
+            from = whole.upperBound
         }
         var prefix = String(html[..<firstProse])
-        let items = prefix.matches(of: #/<li\b/#).count
-        let linkItems = prefix.matches(of: #/<li\b[^>]*>\s*<a\b/#).count
+        let items = listOpen.count(in: prefix)
+        let linkItems = linkedListItem.count(in: prefix)
         if items >= 6, items == linkItems, let open = prefix.range(of: "<ul"),
             let close = prefix.range(of: "</ul>", options: .backwards),
             !prefix[open.lowerBound..<close.upperBound].contains("<p")
         {
             prefix.removeSubrange(open.lowerBound..<close.upperBound)
-            prefix = prefix.replacing(#/<p\b[^>]*>\s*(?:<a\b[^>]*>[^<]*<\/a>\s*)+<\/p>/#, with: "")
+            prefix = linkOnlyParagraph.replace(in: prefix)
             return prefix + html[firstProse...]
         }
         return html
@@ -295,22 +311,22 @@ enum ArticleTidy {
     }
 
     private static func dropEchoedImageRun(_ html: String) -> String {
-        let tags = html.matches(of: image)
+        let tags = image.ranges(in: html)
         var start = 0
         while start < tags.count {
             var end = start
             while end + 1 < tags.count,
-                html[tags[end].range.upperBound..<tags[end + 1].range.lowerBound]
+                html[tags[end].upperBound..<tags[end + 1].lowerBound]
                     .allSatisfy(\.isWhitespace)
             {
                 end += 1
             }
             if end - start >= 2 {
-                let later = Set(tags[(end + 1)...].map { sourceKey(String(html[$0.range])) })
-                let run = tags[start...end].map { sourceKey(String(html[$0.range])) }
+                let later = Set(tags[(end + 1)...].map { sourceKey(String(html[$0])) })
+                let run = tags[start...end].map { sourceKey(String(html[$0])) }
                 if run.allSatisfy({ !$0.isEmpty && later.contains($0) }) {
                     var result = html
-                    result.removeSubrange(tags[start].range.lowerBound..<tags[end].range.upperBound)
+                    result.removeSubrange(tags[start].lowerBound..<tags[end].upperBound)
                     return result
                 }
             }
@@ -323,36 +339,36 @@ enum ArticleTidy {
         var result = html
         var previous: (key: String, end: String.Index)?
         var duplicates: [Range<String.Index>] = []
-        for match in html.matches(of: image) {
-            let tag = String(html[match.range])
+        for range in image.ranges(in: html) {
+            let tag = String(html[range])
             let source =
                 attribute("src", in: tag).split(separator: "?").first.map(
                     String.init) ?? ""
             let key = attribute("alt", in: tag) + "|" + source
             if let last = previous, last.key == key,
-                html[last.end..<match.range.lowerBound].allSatisfy(
+                html[last.end..<range.lowerBound].allSatisfy(
                     \.isWhitespace)
             {
-                duplicates.append(match.range)
+                duplicates.append(range)
             }
-            previous = (key, match.range.upperBound)
+            previous = (key, range.upperBound)
         }
         for range in duplicates.reversed() { result.removeSubrange(range) }
         return result
     }
 
     static func foldCarousels(_ html: String) -> String {
-        let images = html.matches(of: image).map {
-            (at: $0.range.lowerBound, key: imagePath(String(html[$0.range])))
+        let images = image.ranges(in: html).map {
+            (at: $0.lowerBound, key: imagePath(String(html[$0])))
         }
         var result = html
-        for match in html.matches(of: carouselList).reversed() {
-            let block = String(html[match.range])
-            let keys = block.matches(of: image).map {
-                imagePath(String(block[$0.range]))
+        for range in carouselList.ranges(in: html).reversed() {
+            let block = String(html[range])
+            let keys = image.ranges(in: block).map {
+                imagePath(String(block[$0]))
             }
             let earlier = Set(
-                images.filter { $0.at < match.range.lowerBound }.map(\.key))
+                images.filter { $0.at < range.lowerBound }.map(\.key))
             let folded =
                 keys.allSatisfy(earlier.contains)
                 ? ""
@@ -365,7 +381,7 @@ enum ArticleTidy {
                         options: .regularExpression)
                     .replacingOccurrences(of: "</li>", with: "</div>")
                     .replacingOccurrences(of: "</ul>", with: "</div>")
-            result.replaceSubrange(match.range, with: folded)
+            result.replaceSubrange(range, with: folded)
         }
         return result
     }
@@ -375,7 +391,6 @@ enum ArticleTidy {
     }
 
     private static func attribute(_ name: String, in tag: String) -> String {
-        tag.firstMatch(of: try! Regex("\\b\(name)=\"([^\"]*)\""))
-            .flatMap { $0.output[1].substring.map(String.init) } ?? ""
+        attributes[name]?.captures(in: tag).first ?? ""
     }
 }

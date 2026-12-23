@@ -461,12 +461,10 @@ final class ExtractorTests: XCTestCase {
 
     func testEveryJunkPhraseMatchesItsSampleAndNotPlainText() {
         for source in ArticleExtractor.junkSources {
-            XCTAssertNotNil(
-                source.sample.firstMatch(of: ArticleExtractor.junkPhrases), source.name)
+            XCTAssertTrue(ArticleExtractor.junkPhrases.found(in: source.sample), source.name)
         }
-        XCTAssertNil(
-            "A plain sentence about the weather today."
-                .firstMatch(of: ArticleExtractor.junkPhrases))
+        XCTAssertFalse(
+            ArticleExtractor.junkPhrases.found(in: "A plain sentence about the weather today."))
     }
 
     func testRetinaDescriptorsPickTheLargestFittingImage() throws {
