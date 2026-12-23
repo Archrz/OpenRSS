@@ -3,40 +3,63 @@
 <h1 align="center">Watchpost</h1>
 
 > [!Warning]
-> Watchpost is beta software that is actively being developed, USE AT YOUR OWN RISK.
+> Watchpost is beta software and still changing. Use it at your own risk.
 
-A native macOS RSS reader. Read your feeds and search across every article, completely locally.
+A native Mac RSS reader. Your feeds and articles stay on your Mac, and you can search all of them.
 
-## features
+## What it does
 
-- **Reading**: opening an article fetches the page and shows just the article, with ads, cookie banners, author boxes and page clutter removed. Sites that block downloads are loaded in a hidden browser instead. Light and dark themes, reader font, text size and article width are adjustable.
-- **Search**: search the downloaded articles in the current feed, folder or smart view by keywords like `security android iphone` (any of them), by exact phrase like `"zero day"`, with `+` to require every word (`android+cve`) and a leading `-` to exclude one (`-windows`). Words match from the start, titles count more than text, and typos are corrected when nothing matches. Searches can be saved to the sidebar.
-- **Sidebar**: feeds with unread counts, grouped into folders by dragging. Smart views for Alerts, Starred, Today, Unread and a daily Digest, where each feed's section can be collapsed. Refresh one feed or all at once, and rename feeds.
-- **Alerts**: Alert Words in Settings (comma separated, `+` joins words that must all appear) flag new articles from any feed in the Alerts inbox and send one notification. Muted Words use the same syntax.
-- **Read from a URL**: ⇧⌘O (File > Read Article from URL) opens any page in the reader and keeps it under Saved Pages.
-- **Translation**: articles that are not in English get a Translate button that translates them on the device (macOS 15 or later).
-- **Per-feed options**: notifications for new articles and always loading the full page.
-- **Articles**: star, mark read or unread, mark everything above or below as read, mute words, copy a clean link without tracking parameters, and copy an article as Markdown.
-- **Keyboard**: `j` `k` move, `m` toggle read, `s` star, `o` open in browser, `u` unread-only filter, `r` refresh, `space` next unread, `/` or ⌘F search, ⌘R refresh, ⌘\ toggle the sidebar.
-- **Settings**: a searchable settings window, or edit `settings.json` directly.
-- **OPML**: import and export your feeds, including folders.
+- **Reader**: open an article and Watchpost fetches the page and shows only the article, without ads, cookie banners or author boxes. Sites that block downloads load in a hidden browser instead. You can change the theme, font, text size and article width.
+- **Search**: type words to find articles in the current feed, folder or view. Use quotes for an exact phrase, `+` when every word must appear (`android+cve`) and `-` to leave a word out (`-windows`). Words match from the start, titles count more than body text, and small typos get corrected. You can save a search to the sidebar.
+- **Search filters**: add `feed:name`, `author:name`, `site:example.com`, `title:word`, `after:2026-12-01` (or `after:30d`), `before:`, and `is:unread`, `is:read` or `is:starred`. For example: `android+cve after:30d is:unread`.
+- **Sidebar**: feeds with unread counts. Drag feeds into folders. Smart views for Alerts, Starred, Today, Unread and a daily Digest.
+- **Alerts**: add alert words in Settings and new articles that match show up in the Alerts view, with one notification. Muted words work the same way.
+- **Read from a URL**: ⇧⌘O opens any web page in the reader and keeps it under Saved Pages.
+- **Translation**: articles that aren't in English get a Translate button. It runs on your Mac (macOS 15 or later).
+- **Articles**: star, mark read or unread, copy a clean link without tracking, or copy the article as Markdown.
+- **Keyboard**: `j` and `k` to move, `m` read or unread, `s` star, `o` open in browser, `u` unread only, `r` refresh, `space` next unread, `/` search, ⌘\ show or hide the sidebar.
+- **OPML**: import and export your feeds, folders included.
+- **Settings**: a searchable settings window, or edit `settings.json` yourself.
 
-## build
+## Use it with an AI assistant
 
-Watchpost is a SwiftUI app and needs Xcode installed to build locally.
+Watchpost comes with `watchpost-mcp`, a small read-only [MCP](https://modelcontextprotocol.io) server. It lets an AI assistant search and read your articles, so you can ask things like "how many Android CVEs did my feeds mention this month?". It can't change anything. The articles it returns go to whichever assistant you connect.
+
+For Claude Code:
+
+```
+claude mcp add watchpost -- /Applications/Watchpost.app/Contents/MacOS/watchpost-mcp
+```
+
+For Claude Desktop, add this to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+```
+{"mcpServers": {"watchpost": {"command": "/Applications/Watchpost.app/Contents/MacOS/watchpost-mcp"}}}
+```
+
+If you built the app yourself, use the path inside your own `Watchpost.app`. Set `WATCHPOST_DB` to point it at a different database.
+
+It has three tools:
+
+- `search`: uses the same search as the app. With no words it lists the newest articles. Results show an `in_title` flag, and the same story from several feeds appears once.
+- `read`: the text of up to 10 articles by id, or just the parts around a pattern you give it.
+- `count`: counts unique matches of a pattern across matching articles, such as CVE ids (`CVE-\d{4}-\d{4,}`).
+
+## Build it
+
+You need Xcode.
 
 ```
 ./build.sh
 open Watchpost.app
 ```
 
-`build.sh` signs the app with your Apple Development certificate if one is in your keychain, otherwise ad-hoc.
-Run the tests with `swift test`. The tests under `Tests/WatchpostTests/Live` need network or sample files and only run when their environment variables are set, for example `LIVE_FEEDS=feeds.txt LIVE_FEEDS_REPORT=out.tsv swift test --filter LiveFeedsTests`; the variables are listed at the top of each file.
+The script signs with your Apple Development certificate if you have one, and otherwise ad-hoc. Run the tests with `swift test`. The tests in `Tests/WatchpostTests/Live` need network access or sample files, and only run when their environment variables are set. The variables are listed at the top of each file.
 
-## data
+## Your data
 
-Your data lives in `~/Library/Application Support/Watchpost/watchpost.db`. On first launch an existing database from the Go version (`~/.local/share/openrss/openrss.db`) is copied there. If the database is damaged it is moved aside and a fresh one is started, and a backup is made before any upgrade.
+Everything is in `~/Library/Application Support/Watchpost/watchpost.db`. If you used the old Go version, its database is copied over the first time you open Watchpost. A damaged database is set aside and a new one is started, and an upgrade makes a backup first.
 
-## license
+## License
 
 MIT, see [LICENSE](LICENSE).

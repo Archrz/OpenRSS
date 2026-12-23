@@ -43,7 +43,9 @@ extension ArticleExtractor {
                 parent.attribute(forName: "data-title-path") == nil
             {
                 top = parent
-                if tag(parent) == "aside" || paragraphLength(parent) >= minimumLength {
+                if tag(parent) == "aside"
+                    || paragraphLength(parent) >= minimumLength
+                {
                     break
                 }
             }

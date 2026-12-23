@@ -127,15 +127,17 @@ final class XMLFeedParser: NSObject, XMLParserDelegate {
     }
 }
 
+private let emailInBrackets = #/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/#
+private let emailThenName = try! Regex(#"^([^\s()]+@[^\s()]+)\s*(?:\(([^)]*)\))?$"#)
+
 func parseRSSAuthor(_ raw: String) -> (name: String, email: String) {
     let raw = raw.trimmingCharacters(in: .whitespaces)
-    if let match = raw.firstMatch(of: #/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/#) {
+    if let match = raw.firstMatch(of: emailInBrackets) {
         let name = String(match.output.1).trimmingCharacters(
             in: CharacterSet(charactersIn: " \"'"))
         return (name.isEmpty ? String(match.output.2) : name, String(match.output.2))
     }
-    let pattern = #"^([^\s()]+@[^\s()]+)\s*(?:\(([^)]*)\))?$"#
-    guard let match = raw.firstMatch(of: try! Regex(pattern)) else {
+    guard let match = raw.firstMatch(of: emailThenName) else {
         return (raw, "")
     }
 

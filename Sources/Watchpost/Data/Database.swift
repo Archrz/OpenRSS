@@ -57,6 +57,9 @@ final class Database {
             "notify", to: "feeds", definition: "INTEGER NOT NULL DEFAULT 0")
         try addColumn(
             "full_page", to: "feeds", definition: "INTEGER NOT NULL DEFAULT 0")
+        try execute(
+            "UPDATE articles SET pub_date = '20' || substr(pub_date, 3) WHERE pub_date GLOB '00[0-9][0-9]-*'"
+        )
         if indexed == 0 && total > 0 {
             try execute(
                 "INSERT INTO articles_fts(articles_fts) VALUES('rebuild')")
@@ -64,7 +67,8 @@ final class Database {
     }
 
     private static let expectedColumns = [
-        ("articles", "starred"), ("articles", "alert"), ("feeds", "folder"), ("feeds", "custom_title"),
+        ("articles", "starred"), ("articles", "alert"), ("feeds", "folder"),
+        ("feeds", "custom_title"),
         ("feeds", "notify"), ("feeds", "full_page"),
     ]
 

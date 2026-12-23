@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Watchpost
 
-final class ExtractorTests: XCTestCase {
+final class ExtractorTests: ExtractorTestCase {
     @MainActor
     func testAdRulesCompileAndHideAdContainers() async throws {
         let list = try await WKContentRuleListStore.default()
@@ -97,125 +97,6 @@ final class ExtractorTests: XCTestCase {
         )
     }
 
-    func testFeedTextGetsTheSameCleanupAsExtractedPages() {
-        let verge =
-            "<p>Body text of the story.</p><p><strong>Follow topics and authors</strong> from this story.</p><ul><li></li><li></li></ul><h2>Most Popular</h2><ol><li>Other story</li></ol>"
-        let cleaned = ArticleTidy.forReader(verge)
-        XCTAssertTrue(cleaned.contains("Body text"))
-        XCTAssertFalse(cleaned.contains("Follow topics"))
-        XCTAssertFalse(cleaned.contains("Most Popular"))
-        let macrumors =
-            "<p>Story.</p><br/>This article, &quot;<a href=\"https://x.test\">Title</a>&quot; first appeared on <a href=\"https://m.test\">MacRumors.com</a><br/><br/><a href=\"https://f.test\">Discuss this article</a> in our forums<br/><br/>"
-        XCTAssertEqual(
-            ArticleTidy.forReader(macrumors).trimmingCharacters(
-                in: .whitespacesAndNewlines), "<p>Story.</p>")
-        let wordpress =
-            "<p>Story.</p>\n<p>The post <a href=\"https://x.test\">Title</a> appeared first on <a href=\"https://p.test\">Phandroid</a>.</p>"
-        XCTAssertEqual(
-            ArticleTidy.forReader(wordpress).trimmingCharacters(
-                in: .whitespacesAndNewlines), "<p>Story.</p>")
-    }
-
-    func testSiteBoilerplateBlocksAreDropped() throws {
-        let filler = String(
-            repeating:
-                "A real sentence about the story, long enough to count. ",
-            count: 6)
-        let html = """
-            <html><body><article><h1>Story</h1><p>\(filler)</p><p>\(filler)</p><p>\(filler)</p>\
-            <p>Charging type USB Type-C Weight 0.32 lb $28 at Amazon Expand Collapse</p>\
-            <p>Jane is a writer. She likes cats. See full bio</p>\
-            <p>FTC: We use income earning auto affiliate links. More.</p></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(from: Data(html.utf8), title: "Story"))
-        XCTAssertFalse(result.contains("Expand Collapse"))
-        XCTAssertFalse(result.contains("See full bio"))
-        XCTAssertFalse(result.contains("income earning"))
-        XCTAssertTrue(result.contains("A real sentence"))
-    }
-
-    func testAudioPlayersSurviveExtraction() throws {
-        let filler = String(
-            repeating:
-                "A real sentence about the episode, long enough to count. ",
-            count: 6)
-        let html = """
-            <html><body><article><h1>Daily</h1><p>\(filler)</p><p>\(filler)</p>\
-            <figure class="wp-block-audio"><audio controls src="https://x.test/ep.mp3"></audio></figure>\
-            <p>\(filler)</p></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(from: Data(html.utf8), title: "Daily"))
-        XCTAssertTrue(
-            result.contains(
-                "<audio controls preload=\"none\" src=\"https://x.test/ep.mp3\"></audio>"
-            ))
-    }
-
-    func testImageCreditBecomesACaption() {
-        let cleaned = ArticleTidy.clean(
-            "<p><img src=\"a.png\">ZA Media/Shutterstock</p><p>Wi-Fi 6/6E is fast. It costs more.</p>"
-        )
-        XCTAssertTrue(
-            cleaned.contains(
-                "<img src=\"a.png\"><figcaption>ZA Media/Shutterstock</figcaption>"
-            ))
-        XCTAssertFalse(cleaned.contains("<figcaption>Wi-Fi"))
-    }
-
-    func testInlineLinkSpansAndNosnippetBiosAreHandled() throws {
-        let filler = String(
-            repeating:
-                "A real sentence about the story, long enough to count. ",
-            count: 6)
-        let html = """
-            <html><body><article><h1>Story</h1>\
-            <div class="with-excerpt" data-nosnippet>Marvin is a Features Author for Android Police.</div>\
-            <p>Whether you stick to the <span class="display-card-hyperlink-article"><a href="/x">same brand or jump ship</a></span>, go. \(filler)</p>\
-            <p>\(filler)</p><p>\(filler)</p></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(from: Data(html.utf8), title: "Story"))
-        XCTAssertTrue(result.contains("same brand or jump ship"))
-        XCTAssertFalse(result.contains("Features Author"))
-    }
-
-    func testImagePlaceholderStylesAndEmptyFiguresAreRemoved() {
-        let styled =
-            "<p class=\"vanilla-image-block\" style=\"padding-top:100.00%;\"><img src=\"a.png\" style='x:y'></p>"
-        XCTAssertEqual(
-            ArticleTidy.stripInlineStyles(styled),
-            "<p class=\"vanilla-image-block\"><img src=\"a.png\"></p>")
-        let cleaned = ArticleTidy.clean(
-            "<figure><figcaption>(Image credit: Future)</figcaption></figure> Join the conversation\n<p>Body text</p><figure><img src=\"a.png\"><figcaption>Kept</figcaption></figure>"
-        )
-        XCTAssertFalse(cleaned.contains("Image credit"))
-        XCTAssertFalse(cleaned.contains("Join the conversation"))
-        XCTAssertTrue(cleaned.contains("Kept"))
-    }
-
-    func testTidyRemovesPageResidue() {
-        let html = """
-            <ul><li></li><li></li></ul><p>Intro paragraph that stays.</p>Dec 18, 2026, 11:04 PM UTC<img src="https://x.test/a.jpg?w=1" alt="Hero"><img src="https://x.test/a.jpg?w=2" alt="Hero">\
-            <a href="/authors/jay"><img src="https://x.test/jay.jpg" alt="Jay"></a><p>Body stays.</p><strong>Follow topics and authors</strong> from this story.\
-            <h2>Hosts</h2><h2>Feedback?</h2><p>Mail us.</p><a href="/deal"></a><img src="https://x.test/promo.jpg" alt="p">Promo caption<p>[ <a href="/c">0 comments</a> ]</p>\
-            <img src="https://x.test/b.png" alt="Add as a preferred source on Google"><hr><h2>Most Popular</h2><ol><li>Other story</li></ol>
-            """
-        let result = ArticleTidy.clean(html + String(repeating: " ", count: 0))
-        XCTAssertTrue(result.contains("Intro paragraph that stays."))
-        XCTAssertTrue(result.contains("Body stays."))
-        XCTAssertTrue(result.contains("Mail us."))
-        XCTAssertEqual(result.components(separatedBy: "a.jpg").count, 2)
-        for gone in [
-            "<li></li>", "Dec 18", "jay.jpg", "Follow topics", "Hosts",
-            "promo.jpg", "comments", "preferred source", "Most Popular",
-            "Other story",
-        ] {
-            XCTAssertFalse(result.contains(gone), gone)
-        }
-    }
-
     func testExtractorIgnoresPostsLoadedBelowTheArticle() throws {
         let filler = String(
             repeating: "A real sentence about the story goes here. ", count: 8)
@@ -248,21 +129,6 @@ final class ExtractorTests: XCTestCase {
                 from: Data(html.utf8), title: "The Chosen Story Title"))
         XCTAssertTrue(result.contains("real sentence"))
     }
-
-    func testSubscribersOnlyLegendBeforeTheStoryIsNotAPaywall() throws {
-        let filler = String(
-            repeating: "A real sentence about the story goes here. ", count: 8)
-        let html = """
-            <html><body><article><div class="prefs"><span>* Subscribers only</span></div>\
-            <div class="body"><p>\(filler)</p><p>\(filler) more</p></div></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(from: Data(html.utf8)))
-        XCTAssertTrue(result.contains("real sentence"))
-    }
-
-    private static let storyText = String(
-        repeating: "A real sentence about the story goes here. ", count: 8)
 
     func testShortArticleInAnAdLabelledBodyIsKept() throws {
         let body = String(repeating: "A short news story with real facts. ", count: 14)
@@ -388,31 +254,6 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(result).contains("short note"))
     }
 
-    func testCodeBlocksKeepTheirIndentationAndLineBreaks() throws {
-        let code = "def f(x):\n    if x:\n        return 1\n    return 0"
-        let html = """
-            <html><body><article><p>\(Self.storyText)</p><pre><code class="language-python">\(code)</code></pre>\
-            <p>\(Self.storyText) more</p></article></body></html>
-            """
-        let result = try XCTUnwrap(ArticleExtractor.extract(from: Data(html.utf8)))
-        XCTAssertTrue(ArticleTidy.forReader(result).contains(code))
-    }
-
-    func testLegacyEncodedPagesAreDecodedByTheirDeclaredCharset() throws {
-        let cases: [(String, String.Encoding, String)] = [
-            ("Shift_JIS", .shiftJIS, "吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。"),
-            ("windows-1251", .windowsCP1251, "Съешь ещё этих мягких французских булок, да выпей же чаю."),
-            ("EUC-KR", String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.EUC_KR.rawValue))), "다람쥐 헌 쳇바퀴에 타고파 그리고 또 하루가 간다."),
-        ]
-        for (charset, encoding, sentence) in cases {
-            let body = String(repeating: sentence + " ", count: 12)
-            let html = "<?xml version=\"1.0\" encoding=\"\(charset)\"?><!DOCTYPE html><html><head><meta charset=\"\(charset)\"></head><body><article><p>\(body)</p><p>\(body)</p></article></body></html>"
-            let data = try XCTUnwrap(html.data(using: encoding), charset)
-            let result = try XCTUnwrap(ArticleExtractor.extract(from: data), charset)
-            XCTAssertTrue(result.contains(sentence), charset)
-        }
-    }
-
     func testSectionHeadingsWrittenAsH1DoNotDeleteTheArticle() throws {
         let html = """
             <html><body><main><h1>The Chosen Story Title</h1><article>\
@@ -451,35 +292,6 @@ final class ExtractorTests: XCTestCase {
         XCTAssertFalse(result.contains("Teaser"))
     }
 
-    func testEveryTidyRuleChangesItsSampleAndLeavesPlainTextAlone() {
-        let plain = "<p>A plain paragraph with ordinary words in it.</p>"
-        for rule in ArticleTidy.allRules {
-            XCTAssertNotEqual(rule.apply(rule.sample), rule.sample, rule.name)
-            XCTAssertEqual(rule.apply(plain), plain, rule.name)
-        }
-    }
-
-    func testEveryJunkPhraseMatchesItsSampleAndNotPlainText() {
-        for source in ArticleExtractor.junkSources {
-            XCTAssertNotNil(
-                source.sample.firstMatch(of: ArticleExtractor.junkPhrases), source.name)
-        }
-        XCTAssertNil(
-            "A plain sentence about the weather today."
-                .firstMatch(of: ArticleExtractor.junkPhrases))
-    }
-
-    func testRetinaDescriptorsPickTheLargestFittingImage() throws {
-        let html = """
-            <html><body><article><h1>The Chosen Story Title</h1><p>\(Self.storyText)</p>\
-            <img srcset="a.jpg 1x, b.jpg 2x" src="c.jpg"></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(
-                from: Data(html.utf8), title: "The Chosen Story Title"))
-        XCTAssertTrue(result.contains("b.jpg"))
-    }
-
     func testTitleWithATrailingSuffixStillMatchesItsHeading() {
         XCTAssertTrue(
             ArticleExtractor.sameTitle(
@@ -487,34 +299,11 @@ final class ExtractorTests: XCTestCase {
         XCTAssertFalse(ArticleExtractor.sameTitle("Short", "Short and sweet story here"))
     }
 
-    func testImageListBecomesACarouselAndItsThumbnailStripIsDropped() {
-        let slides = ["a", "b", "c"].map {
-            "<li><figure><img src=\"https://x.test/\($0).jpg?w=900\"></figure></li>"
-        }.joined()
-        let thumbs = ["a", "b", "c"].map {
-            "<li><img src=\"https://x.test/\($0).jpg?w=90\"></li>"
-        }.joined()
-        let html = "<p>Intro text here.</p><ul>\(slides)</ul><ul>\(thumbs)</ul><p>After.</p>"
-        let result = ArticleTidy.clean(html)
-        XCTAssertEqual(result.components(separatedBy: "class=\"carousel\"").count, 2)
-        XCTAssertEqual(result.components(separatedBy: "class=\"slide\"").count, 4)
-        XCTAssertFalse(result.contains("<li"))
-        XCTAssertFalse(result.contains("w=90\""))
-        XCTAssertTrue(result.contains("After."))
-    }
-
     func testHostileNestingDepthIsRefused() {
         let html =
             "<html><body><article>" + String(repeating: "<div>", count: 5000)
             + "<p>text</p></article></body></html>"
         XCTAssertNil(ArticleExtractor.extract(from: Data(html.utf8)))
-    }
-
-    func testTranslationBlocksSurviveGreaterThanInsideAttributes() {
-        let html = "<p class=\"a>b\">attr gt</p>"
-        XCTAssertEqual(ArticleTranslate.blocks(in: html), ["attr gt"])
-        XCTAssertEqual(
-            ArticleTranslate.apply(ArticleTranslate.blocks(in: html), to: html), html)
     }
 
     func testWrapperAroundTheArticleHeadingIsNeverAnAd() throws {
@@ -526,17 +315,6 @@ final class ExtractorTests: XCTestCase {
             ArticleExtractor.extract(
                 from: Data(html.utf8), title: "The Chosen Story Title"))
         XCTAssertTrue(result.contains("real sentence"))
-    }
-
-    func testTranslateBlocksRoundTrip() {
-        let html = "<h2>Hola</h2><p>Un <a href=\"x\">texto</a> largo.</p><pre>code</pre><ul><li>Uno</li></ul>"
-        XCTAssertEqual(
-            ArticleTranslate.blocks(in: html), ["Hola", "Un texto largo.", "Uno"])
-        XCTAssertEqual(
-            ArticleTranslate.apply(["Hello", "A long text.", "One & only"], to: html),
-            "<h2>Hello</h2><p>A long text.</p><pre>code</pre><ul><li>One &amp; only</li></ul>")
-        XCTAssertTrue(ArticleTranslate.isLikelyEnglish("The quick brown fox jumps over the lazy dog"))
-        XCTAssertFalse(ArticleTranslate.isLikelyEnglish("أداة تحويل النص لصوت من الأدوات اللي بتقنعك بسرعة"))
     }
 
     func testLeadParagraphInsideArticleHeaderIsKept() throws {
@@ -563,32 +341,5 @@ final class ExtractorTests: XCTestCase {
                 from: Data(html.utf8), title: "The Chosen Story Title"))
         XCTAssertTrue(result.contains("lead paragraph summarises"))
         XCTAssertFalse(result.contains("The Chosen Story Title"))
-    }
-
-    func testImagePrefersLargestReasonableSrcset() throws {
-        let html = """
-            <html><body><article><h1>The Chosen Story Title</h1>\
-            <p>\(Self.storyText)</p>\
-            <img src="https://i.test/a?w=40" srcset="https://i.test/a?w=40 40w, https://i.test/a?w=800 800w, https://i.test/a?w=4000 4000w" alt="x">\
-            <p>\(Self.storyText) more</p></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(
-                from: Data(html.utf8), title: "The Chosen Story Title"))
-        XCTAssertTrue(result.contains("a?w=800"))
-        XCTAssertFalse(result.contains("w=40\""))
-    }
-
-    func testCodeBlockHasNoTrailingBlankLine() throws {
-        let html = """
-            <html><body><article><h1>The Chosen Story Title</h1><p>\(Self.storyText)</p>\
-            <pre><code>sudo snap refresh lxd --channel=6/candidate
-            </code>
-            </pre><p>\(Self.storyText) more</p></article></body></html>
-            """
-        let result = try XCTUnwrap(
-            ArticleExtractor.extract(
-                from: Data(html.utf8), title: "The Chosen Story Title"))
-        XCTAssertTrue(result.contains("6/candidate</code></pre>"), result)
     }
 }

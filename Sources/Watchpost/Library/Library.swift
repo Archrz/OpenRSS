@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SearchSyntax
 
 @MainActor @Observable
 final class Library {
@@ -97,7 +98,7 @@ final class Library {
         reload()
     }
 
-    var isSearching: Bool { !keywords(in: query).isEmpty }
+    var isSearching: Bool { !SearchQuery(query).isEmpty }
 
     var visibleArticles: [Article] {
         let muted = Prefs.mutedWords

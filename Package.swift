@@ -5,7 +5,11 @@ let package = Package(
     name: "Watchpost",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Watchpost"),
-        .testTarget(name: "WatchpostTests", dependencies: ["Watchpost"]),
+        .target(name: "SearchSyntax"),
+        .executableTarget(name: "Watchpost", dependencies: ["SearchSyntax"]),
+        .executableTarget(
+            name: "watchpost-mcp", dependencies: ["SearchSyntax"],
+            path: "Sources/WatchpostMCP"),
+        .testTarget(name: "WatchpostTests", dependencies: ["Watchpost", "SearchSyntax"]),
     ]
 )

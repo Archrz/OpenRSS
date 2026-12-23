@@ -28,18 +28,21 @@ private let rfcDates: [DateFormatter] = [
     return formatter
 }
 
+private let dateComment = try! NSRegularExpression(pattern: #"\s*\([^)]*\)$"#)
+private let dateNewlines = try! NSRegularExpression(pattern: #"\s*\n\s*"#)
+
 func parseDate(_ raw: String) -> Date? {
-    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        .replacingOccurrences(
-            of: #"\s*\([^)]*\)$"#, with: "", options: .regularExpression
-        )
-        .replacingOccurrences(
-            of: #"\s*\n\s*"#, with: "", options: .regularExpression)
-    if let date = isoDate.date(from: text) ?? isoDateFractional.date(from: text)
-    {
-        return date
-    }
-    return rfcDates.lazy.compactMap { $0.date(from: text) }.first
+    let text = dateNewlines.replace(
+        in: dateComment.replace(in: raw.trimmingCharacters(in: .whitespacesAndNewlines)))
+    guard
+        let date = isoDate.date(from: text) ?? isoDateFractional.date(
+            from: text)
+            ?? rfcDates.lazy.compactMap({ $0.date(from: text) }).first
+    else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    return calendar.component(.year, from: date) < 100
+        ? calendar.date(byAdding: .year, value: 2000, to: date) : date
 }
 
 extension String {
@@ -68,7 +71,8 @@ extension String {
     ]
 
     var entitiesDecoded: String {
-        replacing(#/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#) { match in
+        guard contains("&") else { return self }
+        return replacing(#/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/#) { match in
             let name = String(match.output.1)
             guard name.hasPrefix("#") else {
                 return Self.namedEntities[name] ?? String(match.output.0)
@@ -85,10 +89,7 @@ extension String {
     var cleanedTitle: String {
         var text = self
         for _ in 0..<3 {
-            let next = text.replacingOccurrences(
-                of: #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br|div|p)\b[^>]*>"#,
-                with: "", options: [.regularExpression, .caseInsensitive]
-            ).entitiesDecoded
+            let next = Self.titleTag.replace(in: text).entitiesDecoded
             if next == text { break }
             text = next
         }
@@ -96,12 +97,16 @@ extension String {
     }
 
     var plainText: String {
-        replacingOccurrences(
-            of: "<[^>]*>", with: " ", options: .regularExpression
-        ).entitiesDecoded.replacingOccurrences(
-            of: #"\s+"#, with: " ", options: .regularExpression
+        Self.whitespaceRuns.replace(
+            in: Self.anyTag.replace(in: self, with: " ").entitiesDecoded, with: " "
         ).trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
+    private static let titleTag = try! NSRegularExpression(
+        pattern: #"</?(?:i|em|b|strong|sub|sup|span|a|u|small|mark|code|br|div|p)\b[^>]*>"#,
+        options: [.caseInsensitive])
+    private static let anyTag = try! NSRegularExpression(pattern: "<[^>]*>")
+    private static let whitespaceRuns = try! NSRegularExpression(pattern: #"\s+"#)
 }
 
 func summarize(_ html: String, limit: Int = 220) -> String {
