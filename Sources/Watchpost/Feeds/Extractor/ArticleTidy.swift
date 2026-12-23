@@ -5,11 +5,20 @@ enum ArticleTidy {
         let name: String
         let pattern: String
         let sample: String
-        var replacement = ""
+        let replacement: String
+        private let regex: NSRegularExpression
+
+        init(name: String, pattern: String, sample: String, replacement: String = "") {
+            self.name = name
+            self.pattern = pattern
+            self.sample = sample
+            self.replacement = replacement
+            regex = try! NSRegularExpression(pattern: pattern)
+        }
 
         func apply(_ html: String) -> String {
-            html.replacingOccurrences(
-                of: pattern, with: replacement, options: .regularExpression)
+            regex.stringByReplacingMatches(
+                in: html, range: NSRange(html.startIndex..., in: html), withTemplate: replacement)
         }
     }
 
@@ -58,6 +67,54 @@ enum ArticleTidy {
             name: "register to keep reading banner",
             pattern: #"(<[^/>][^>]*>\s*)*This is not a paywall\.[\s\S]*$"#,
             sample: "<p>x</p><div><p>This is not a paywall. Log in or register for free to keep reading.</p></div>"),
+        Rule(
+            name: "skip link",
+            pattern: ##"<p>\s*<a\b[^>]*href="#[^"]*"[^>]*>\s*Skip to[^<]*</a>\s*</p>"##,
+            sample: ##"<p><a href="#content">Skip to main content</a></p>"##),
+        Rule(
+            name: "government site banner",
+            pattern: #"(<img\b[^>]*>\s*)?<p>(<strong>)?(An official website of the United States Government|Official websites use \.gov|Secure \.gov websites use HTTPS)[\s\S]*?</p>"#,
+            sample: #"<img src="a"><p>An official website of the United States Government</p>"#),
+        Rule(
+            name: "substack post card",
+            pattern: #"(<img\b[^>]*>\s*)?<h[1-6]>[^<]*</h[1-6]>\s*<p>\s*<a\b[^>]*>[^<]*</a>\s*</p>\s*<p>·</p>\s*<p>\s*<a\b[^>]*>Read full story</a>\s*</p>"#,
+            sample: ##"<h4>Title</h4><p><a href="#">Author</a></p><p>·</p><p><a href="#">Read full story</a></p>"##),
+        Rule(
+            name: "stock interface label line",
+            pattern: #"<(p|h[1-6]|li|div)\b[^>]*>\s*(Join (the )?conversation|Share your thoughts in the comments|Print\s*Save|Recommended Videos|Listen to (this post|the article|article):?|Keep scrolling for more great stories|Webmentions for this page|Annonse|Anzeige|Annons|Reklame|Publicité|Passer la publicité|Réservé aux abonnés|Back to top|Jump to comments|Aggiungi come Fonte preferita)\s*</\1>"#,
+            sample: "<p>Join conversation</p>"),
+        Rule(
+            name: "newsletter signup block",
+            pattern: #"(?i)(<p>[^<]{1,60}</p>\s*){1,2}<p>\s*By clicking (Sign Me Up|Subscribe|Sign Up)[^<]*(<a\b[^>]*>[^<]*</a>[^<]*)*</p>"#,
+            sample: "<p>Trend Report</p><p>What is viral.</p><p>By clicking Sign Me Up, you agree to our <a href=\"#\">Terms</a>.</p>"),
+        Rule(
+            name: "scroll prompt image",
+            pattern: #"<img\b[^>]*src="[^"]*keep-scrolling[^"]*"[^>]*>"#,
+            sample: #"<img src="/images/seamless-keep-scrolling.png" alt="x">"#),
+        Rule(
+            name: "readers ballot widget",
+            pattern: #"<p>\s*Readers.{0,2} (ballot|poll)\s*</p>\s*<p>[^<]{1,120}(<b>[^<]*</b>[^<]*)?</p>\s*<p>[^<]{200,}</p>"#,
+            sample: "<p>Readers’ ballot</p><p>Your picks <b>2026</b></p><p>\(String(repeating: "Game of the Year A; ", count: 12))</p>"),
+        Rule(
+            name: "social icon image",
+            pattern: #"(?i)<img\b[^>]*src="[^"]*(/icons?/|social|logo)[^"]*\.svg[^"]*"[^>]*>\s*(<p>\s*Pin (this|it)[^<]{0,40}</p>)?"#,
+            sample: #"<img src="/a/icons/utility/socials/pinterest-logo.svg" alt="Pinterest"><p>Pin this recipe for later!</p>"#),
+        Rule(
+            name: "trailing post cards",
+            pattern: #"(<img\b[^>]*>\s*<h[1-6]>\s*<a\b[^>]*>[^<]{1,140}</a>\s*</h[1-6]>\s*<p>[^<]{1,160}</p>\s*){2,}\s*\z"#,
+            sample: #"<p>End of the article text.</p><img src="a.jpg"><h3><a href="/a">First post</a></h3><p>Short blurb one.</p><img src="b.jpg"><h3><a href="/b">Second post</a></h3><p>Short blurb two.</p>"#),
+        Rule(
+            name: "player and share control line",
+            pattern: #"(?i)<(p|li|div|span)\b[^>]*>\s*(Listen|Seek|Play|Pause|Mute|Share|Tweet|Pin it|Copy link|Share This Page|Back to News|Skip to content|Tags?:?)\s*</\1>"#,
+            sample: "<p>Seek</p>"),
+        Rule(
+            name: "caption toggle text",
+            pattern: #"\s*\b(hide caption|toggle caption|Opens in a new window)\b"#,
+            sample: "Photo credit hide caption"),
+        Rule(
+            name: "ad blocker notice",
+            pattern: #"(?i)(<h[1-6]\b[^>]*>[^<]{1,80}(browser|settings|einstellungen)[^<]{0,40}</h[1-6]>\s*)?<p>[^<]{0,300}\b(please|bitte)\b[^<]{0,200}(adblock|ad blocker|werbeblocker)[^<]{0,300}</p>"#,
+            sample: "<h3>Browser settings</h3><p>Please disable your adblocker.</p>"),
         Rule(
             name: "empty link or paragraph",
             pattern: #"<a\b[^>]*>\s*</a>|<p>\s*</p>"#,
@@ -111,8 +168,13 @@ enum ArticleTidy {
         strip + [creditAsCaption] + settle + feedFooters + [inlineStyle, gallery]
     }
 
+    private static let tailLabels =
+        #"most popular|trending( now)?|related( articles| stories| posts| content| coverage)?|you (may|might) also like|read (more|next|also)|up next|next up|see also|latest (news|stories|videos)|popular (posts|stories)|upcoming events|our sponsors|sponsors|more stories|top stories|don.t miss|sur le même thème|à lire aussi|lesen sie auch|mehr zum thema|weiterlesen|siehe auch|lee también|leia também|veja também|leggi anche|lees ook|læs også|les også|läs även|lue myös|article list|latest articles|recent (posts|articles)|more articles|related reading|further reading|most (read|viewed)|more on this topic|keep reading|suggested( for you| stories| articles| news| reads)?|أخبار مقترحة|اقرأ أيضا|اقرأ أيضاً|قد يعجبك"#
     private static let tailHeading = try! Regex(
-        #"<h[1-6]\b[^>]*>\s*(most popular|trending|related[^<]*|more from[^<]*|recommended[^<]*|you may also like|read more|latest (news|stories)|popular (posts|stories))\s*</h[1-6]>"#
+        #"<h[1-6]\b[^>]*>\s*(?:"# + tailLabels + #"|related[^<]*|more from[^<]*|recommended[^<]*|suggested[^<]*)\s*</h[1-6]>"#
+    ).ignoresCase()
+    private static let tailLabel = try! Regex(
+        #"<p\b[^>]*>\s*(?:<(?:strong|b|em)>\s*)?(?:"# + tailLabels + #")\s*:?\s*(?:</(?:strong|b|em)>\s*)?</p>"#
     ).ignoresCase()
     private static let image = #/<img\b[^>]*>/#
     private static let carouselList = try! Regex(
@@ -132,8 +194,8 @@ enum ArticleTidy {
     static func clean(_ html: String) -> String {
         var result = strip.reduce(html) { $1.apply($0) }
         result = creditAsCaption.apply(result)
-        result = cutTail(result)
-        result = dropRepeatedImages(result)
+        result = cutTail(dropLeadingMenu(blockCode(result)))
+        result = dropRepeatedImages(dropEchoedImageRun(result))
         result = foldCarousels(result)
         var previous = ""
         while previous != result {
@@ -143,12 +205,118 @@ enum ArticleTidy {
         return result
     }
 
+    private static func prose(_ tail: Substring) -> Int {
+        String(tail).replacing(#/<li\b[\s\S]*?<\/li>/#, with: "").matches(of: #/<p\b[^>]*>([\s\S]*?)<\/p>/#).reduce(0) {
+            let piece = String($1.output.1)
+            let text = piece.replacing(#/<[^>]+>/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines).count
+            let linked = piece.matches(of: #/<a\b[^>]*>([^<]*)<\/a>/#).reduce(0) { $0 + $1.output.1.count }
+            return $0 + (linked * 2 < text ? text : 0)
+        }
+    }
+
+    private static let promoHeading = try! Regex(
+        #"<h[1-6]\b[^>]*>\s*<a\b[^>]*href="[^"]*utm_[^"]*"[^>]*>[^<]*</a>\s*</h[1-6]>"#)
+
     private static func cutTail(_ html: String) -> String {
-        guard let match = html.matches(of: tailHeading).last,
-            html.distance(from: html.startIndex, to: match.range.lowerBound)
-                * 10 > html.count * 4
-        else { return html }
-        return String(html[..<match.range.lowerBound])
+        let total = html.count
+        func after(_ percent: Int, _ index: String.Index) -> Bool {
+            html.distance(from: html.startIndex, to: index) * 100 > total * percent
+        }
+        var cut = html.endIndex
+        let headings = html.matches(of: tailHeading)
+        if let heading = headings.last(where: { after(40, $0.range.lowerBound) }) {
+            cut = heading.range.lowerBound
+        }
+        let labels = (headings.map(\.range) + html.matches(of: tailLabel).map(\.range))
+            .sorted { $0.lowerBound < $1.lowerBound }
+        let label = labels.first {
+            let rest = html[$0.upperBound...]
+            return after(15, $0.lowerBound)
+                && (prose(rest) < 500 || rest.drop(while: \.isWhitespace).hasPrefix("<ul"))
+        }
+        if let label { cut = min(cut, label.lowerBound) }
+        if let promo = html.matches(of: promoHeading).last(where: {
+            after(50, $0.range.lowerBound) && prose(html[$0.range.upperBound...]) < 600
+        }) {
+            var start = promo.range.lowerBound
+            let head = html[..<start]
+            if let image = head.range(of: "<img", options: .backwards),
+                head[image.lowerBound...].filter({ $0 == "<" }).count == 1
+            {
+                start = image.lowerBound
+            }
+            cut = min(cut, start)
+        }
+        return String(html[..<cut])
+    }
+
+    private static let codeParagraph = try! Regex(
+        #"<p>\s*<code>((?:(?!</code>).)*?<br\s*/?>(?:(?!</code>).)*?)</code>\s*</p>"#
+    ).dotMatchesNewlines()
+
+    private static func blockCode(_ html: String) -> String {
+        html.replacing(codeParagraph) { match in
+            let lines = String(match.output[1].substring ?? "")
+                .replacing(#/<br\s*/?>/#, with: "\n")
+                .trimmingCharacters(in: .newlines)
+            return "<pre><code>\(lines)</code></pre>"
+        }
+    }
+
+    private static func dropLeadingMenu(_ html: String) -> String {
+        var firstProse = html.startIndex
+        var from = html.startIndex
+        while let match = html[from...].firstMatch(of: #/<p\b[^>]*>([\s\S]*?)<\/p>/#) {
+            let piece = String(match.output.1)
+            let text = piece.replacing(#/<[^>]+>/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines).count
+            let linked = piece.matches(of: #/<a\b[^>]*>([^<]*)<\/a>/#).reduce(0) { $0 + $1.output.1.count }
+            if text >= 100 && linked * 2 < text {
+                firstProse = match.range.lowerBound
+                break
+            }
+            from = match.range.upperBound
+        }
+        var prefix = String(html[..<firstProse])
+        let items = prefix.matches(of: #/<li\b/#).count
+        let linkItems = prefix.matches(of: #/<li\b[^>]*>\s*<a\b/#).count
+        if items >= 6, items == linkItems, let open = prefix.range(of: "<ul"),
+            let close = prefix.range(of: "</ul>", options: .backwards),
+            !prefix[open.lowerBound..<close.upperBound].contains("<p")
+        {
+            prefix.removeSubrange(open.lowerBound..<close.upperBound)
+            prefix = prefix.replacing(#/<p\b[^>]*>\s*(?:<a\b[^>]*>[^<]*<\/a>\s*)+<\/p>/#, with: "")
+            return prefix + html[firstProse...]
+        }
+        return html
+    }
+
+    private static func sourceKey(_ tag: String) -> String {
+        String(imagePath(tag).suffix(40))
+    }
+
+    private static func dropEchoedImageRun(_ html: String) -> String {
+        let tags = html.matches(of: image)
+        var start = 0
+        while start < tags.count {
+            var end = start
+            while end + 1 < tags.count,
+                html[tags[end].range.upperBound..<tags[end + 1].range.lowerBound]
+                    .allSatisfy(\.isWhitespace)
+            {
+                end += 1
+            }
+            if end - start >= 2 {
+                let later = Set(tags[(end + 1)...].map { sourceKey(String(html[$0.range])) })
+                let run = tags[start...end].map { sourceKey(String(html[$0.range])) }
+                if run.allSatisfy({ !$0.isEmpty && later.contains($0) }) {
+                    var result = html
+                    result.removeSubrange(tags[start].range.lowerBound..<tags[end].range.upperBound)
+                    return result
+                }
+            }
+            start = end + 1
+        }
+        return html
     }
 
     private static func dropRepeatedImages(_ html: String) -> String {

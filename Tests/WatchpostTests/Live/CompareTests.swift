@@ -26,7 +26,14 @@ final class CompareTests: XCTestCase {
         let entries = try JSONDecoder().decode(
             [Entry].self,
             from: Data(contentsOf: URL(fileURLWithPath: dir + "/ref.json")))
-        let pages = entries.filter { $0.status == 200 }
+        let only = ProcessInfo.processInfo.environment["COMPARE_ONLY"]?
+            .split(separator: ",").map(String.init)
+        let shard = ProcessInfo.processInfo.environment["COMPARE_SHARD"]?
+            .split(separator: "/").compactMap { Int($0) }
+        let pages = entries.filter { entry in
+            entry.status == 200 && (only?.contains("\(entry.i)") ?? true)
+                && (shard.map { $0.count == 2 && entry.i % $0[1] == $0[0] } ?? true)
+        }
         let dump = ProcessInfo.processInfo.environment["COMPARE_DUMP"]?
             .split(separator: ",").map(String.init) ?? []
         let serial = ProcessInfo.processInfo.environment["COMPARE_SERIAL"] != nil
@@ -45,6 +52,16 @@ final class CompareTests: XCTestCase {
                 let millis = Double(elapsed.components.seconds) * 1000
                     + Double(elapsed.components.attoseconds) / 1e15
                 let ours = (html ?? "").plainText
+                if let readerDir = ProcessInfo.processInfo.environment["COMPARE_READER"] {
+                    try? ArticleTidy.forReader(html ?? "").write(
+                        toFile: "\(readerDir)/\(entry.i).html", atomically: false,
+                        encoding: .utf8)
+                }
+                if let htmlDir = ProcessInfo.processInfo.environment["COMPARE_HTML"] {
+                    try? (html ?? "").write(
+                        toFile: "\(htmlDir)/\(entry.i).html", atomically: false,
+                        encoding: .utf8)
+                }
                 if dump.contains("\(entry.i)") {
                     try? ours.write(
                         toFile: "\(dir)/dump-\(entry.i)-ours.txt", atomically: true,

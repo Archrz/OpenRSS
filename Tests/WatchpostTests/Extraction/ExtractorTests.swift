@@ -591,4 +591,180 @@ final class ExtractorTests: XCTestCase {
                 from: Data(html.utf8), title: "The Chosen Story Title"))
         XCTAssertTrue(result.contains("6/candidate</code></pre>"), result)
     }
+
+    private func extract(_ body: String) throws -> String {
+        let html = "<html><body><article><h1>The Chosen Story Title</h1>\(body)</article></body></html>"
+        return try XCTUnwrap(
+            ArticleExtractor.extract(from: Data(html.utf8), title: "The Chosen Story Title"))
+    }
+
+    func testLooseTextInsideDivsBecomesParagraphs() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><div>First loose block of text.</div><div>Second loose block.</div>")
+        XCTAssertTrue(result.contains("<p>First loose block of text.</p>"), result)
+        XCTAssertTrue(result.contains("<p>Second loose block.</p>"), result)
+    }
+
+    func testEmptyBreakSpansSplitParagraphs() throws {
+        let result = try extract(
+            "<div>\(Self.storyText)<span class=\"br\"></span>Next paragraph starts here.</div>")
+        XCTAssertTrue(result.contains("<p>Next paragraph starts here.</p>"), result)
+    }
+
+    func testImageKeepsItsPlaceBetweenLooseText() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><div>Before the picture<img src=\"https://i.test/a.jpg\">After the picture</div>")
+        let before = try XCTUnwrap(result.range(of: "Before the picture"))
+        let image = try XCTUnwrap(result.range(of: "a.jpg"))
+        let after = try XCTUnwrap(result.range(of: "After the picture"))
+        XCTAssertTrue(before.lowerBound < image.lowerBound && image.lowerBound < after.lowerBound)
+    }
+
+    func testCodeLinesInDivsStayInsideTheCodeBlock() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><pre><code><div class=\"line\"><span># comment</span></div><div class=\"line\">run --now</div></code></pre><p>\(Self.storyText) after</p>")
+        XCTAssertTrue(result.contains("# comment\nrun --now"), result)
+        XCTAssertFalse(result.contains("<p># comment"), result)
+    }
+
+    func testRelatedLabelFollowedByAListEndsTheArticle() throws {
+        let tail = "<p>Sur le même thème</p><ul><li><p>Another story one</p></li><li><p>Another story two</p></li></ul>"
+        let result = try extract("<p>\(Self.storyText)</p><p>\(Self.storyText) more</p>" + tail)
+        XCTAssertTrue(result.contains("more"), result)
+        XCTAssertFalse(result.contains("Another story"), result)
+    }
+
+    func testInlineRelatedLabelDoesNotCutTheRestOfTheArticle() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><p>Read more</p><p><a href=\"https://x.test\">Linked teaser</a></p><p>\(Self.storyText) the ending</p>")
+        XCTAssertTrue(result.contains("the ending"), result)
+    }
+
+    func testEditorialProductCardsStayInARoundup() throws {
+        let card = { (name: String) in
+            "<div class=\"product-card\"><h3>\(name)</h3><div>\(Self.storyText)</div><a href=\"https://x.test\">Buy</a></div>"
+        }
+        let result = try extract("<p>\(Self.storyText)</p>" + card("Pick one") + card("Pick two"))
+        XCTAssertTrue(result.contains("Pick one") && result.contains("Pick two"), result)
+    }
+
+    func testSuggestedHeadingBeforeAListEndsAShortArticle() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><h2>Suggested stories</h2><ul><li><p>Other story one</p></li><li><p>Other story two</p></li></ul>")
+        XCTAssertTrue(result.contains("real sentence"), result)
+        XCTAssertFalse(result.contains("Other story"), result)
+    }
+
+    func testSponsoredPromoHeadingWithTrackingLinkIsCut() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><p>\(Self.storyText) end</p><img src=\"https://i.test/promo.jpg\"><h2><a href=\"https://vendor.test/x?utm_source=site\">Join our webinar</a></h2><p>Bring your questions.</p>")
+        XCTAssertTrue(result.contains("end"), result)
+        XCTAssertFalse(result.contains("webinar") || result.contains("promo.jpg"), result)
+    }
+
+    func testLeadingLinkOnlyMenuIsDropped() throws {
+        let menu = (1...7).map { "<li><a href=\"/m\($0)\">Menu item \($0)</a></li>" }.joined()
+        let result = try extract("<ul>\(menu)</ul><p>\(Self.storyText)</p><p>\(Self.storyText) more</p>")
+        XCTAssertTrue(result.contains("real sentence"), result)
+        XCTAssertFalse(result.contains("Menu item"), result)
+    }
+
+    func testInOtherNewsRoundupStaysIntact() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><h2>In Other News</h2><p>\(Self.storyText) first item</p><p>\(Self.storyText) second item</p>")
+        XCTAssertTrue(result.contains("second item"), result)
+    }
+
+    func testMultiLineCodeInsideAParagraphBecomesACodeBlock() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><p><code><br>ls -l one<br>ls -l two<br></code></p><p>\(Self.storyText) after</p>")
+        XCTAssertTrue(result.contains("<pre><code>ls -l one\nls -l two</code></pre>"), result)
+    }
+
+    func testDanishPaywallPromptEndsTheArticle() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><p>\(Self.storyText) more</p><h2>Læs videre for 1 kr.</h2><p>Allerede abonnent? Log ind</p><p>Related headline text that is long enough to count as a real paragraph here.</p>")
+        XCTAssertTrue(result.contains("more"), result)
+        XCTAssertFalse(result.contains("Related headline"), result)
+    }
+
+    func testLeadImageOutsideTheArticleBodyIsKept() throws {
+        let result = try extract(
+            "<head><meta property=\"og:image\" content=\"https://i.test/lead-1200x600.jpg?x=1\"></head><div><img class=\"headline_image\" src=\"https://i.test/lead.jpg\" alt=\"Lead\"></div><div><p>\(Self.storyText)</p><p>\(Self.storyText) more</p></div>")
+        XCTAssertTrue(result.contains("lead.jpg"), result)
+    }
+
+    func testImageWithoutLeadLabelOutsideTheBodyIsIgnored() throws {
+        let result = try extract(
+            "<div><img class=\"avatar\" src=\"https://i.test/face.jpg\" alt=\"Face\"></div><div><p>\(Self.storyText)</p><p>\(Self.storyText) more</p></div>")
+        XCTAssertFalse(result.contains("face.jpg"), result)
+    }
+
+    func testImageAddressWithLeadingSpacesIsTrimmed() throws {
+        let result = try extract(
+            "<p>\(Self.storyText)</p><img src=\"  https://i.test/a.jpg\" alt=\"A\"><p>\(Self.storyText) more</p>")
+        XCTAssertTrue(result.contains("src=\"https://i.test/a.jpg\""), result)
+    }
+
+    func testSingleBreakAfterAFullSentenceStartsANewParagraph() throws {
+        let first = String(repeating: "This sentence is long enough to count. ", count: 5)
+        let result = try extract("<p>\(Self.storyText)</p><div><i>\(first)\"</i><br>Second part of the story text. \(Self.storyText)</div>")
+        XCTAssertTrue(result.contains("</p><p>Second part"), result)
+    }
+
+    func testSingleBreaksBetweenShortLinesStayLineBreaks() throws {
+        let result = try extract("<p>\(Self.storyText)</p><p>Line one<br>Line two<br>Line three<br>\(Self.storyText)</p>")
+        XCTAssertTrue(result.contains("Line one<br>Line two<br>Line three"), result)
+    }
+
+    func testCodeTableWithLineNumbersBecomesOneCodeBlock() throws {
+        let table = "<pre class=\"highlight\"><code><table class=\"rouge-table\"><tbody><tr><td class=\"gutter\"><pre class=\"lineno\">1\n2\n3\n</pre></td><td class=\"code\"><pre>first line\nsecond line\nthird line\n</pre></td></tr></tbody></table></code></pre>"
+        let result = try extract("<p>\(Self.storyText)</p>\(table)<p>\(Self.storyText) after</p>")
+        XCTAssertTrue(result.contains("<pre><code>first line\nsecond line\nthird line"), result)
+        XCTAssertFalse(result.contains("<table"), result)
+        XCTAssertFalse(result.contains("1\n2\n3"), result)
+    }
+
+    func testOrdinaryTableIsNotTouched() throws {
+        let result = try extract("<p>\(Self.storyText)</p><table><tr><td>12</td><td>twelve things</td></tr></table><p>\(Self.storyText) after</p>")
+        XCTAssertTrue(result.contains("<table"), result)
+    }
+
+    func testSingleBreakAfterAnUnmatchedClosingTagStillStartsANewParagraph() throws {
+        let first = String(repeating: "This sentence is long enough to count. ", count: 5)
+        let result = try extract("<p>\(Self.storyText)</p><div>\(first)\"</i><br>Second part of the story text. \(Self.storyText)</div>")
+        XCTAssertTrue(result.contains("</p><p>Second part"), result)
+    }
+
+    func testSingleBreakInsideAnOpenTagDoesNotSplit() throws {
+        let first = String(repeating: "This sentence is long enough to count. ", count: 5)
+        let result = try extract("<p>\(Self.storyText)</p><div><i>\(first)<br>Second part of the story text. \(Self.storyText)</i></div>")
+        XCTAssertFalse(result.contains("</p><p>Second part"), result)
+    }
+
+    func testBulletMarkerSpanBesideAParagraphInAListItemIsDropped() throws {
+        let result = try extract("<p>\(Self.storyText)</p><ul><li><span>+</span><p>Highly durable build</p></li><li><span>+</span><p>Extra storage</p></li></ul><p>\(Self.storyText) after</p>")
+        XCTAssertTrue(result.contains("<li><p>Highly durable build"), result)
+        XCTAssertFalse(result.contains("<p>+</p>"), result)
+    }
+
+    func testShortRealTextInAListItemIsKept() throws {
+        let result = try extract("<p>\(Self.storyText)</p><ul><li><span>A1</span><p>Kept text here</p></li></ul><p>\(Self.storyText) after</p>")
+        XCTAssertTrue(result.contains("A1"), result)
+    }
+
+    func testThumbnailStripRepeatedFullSizeBelowIsDropped() throws {
+        let strip = (1...3).map { "<img src=\"https://img.example.com/thumb/h:400/path/photo-\($0)-original-file-name-abcdefghij.jpg\" alt=\"\">" }.joined()
+        let full = (1...3).map { "<figure><img src=\"https://img.example.com/full/w:1200/path/photo-\($0)-original-file-name-abcdefghij.jpg\" alt=\"photo \($0)\"><figcaption>Caption \($0)</figcaption></figure>" }.joined()
+        let result = try extract("<div>\(strip)</div><p>\(Self.storyText)</p>\(full)<p>\(Self.storyText) after</p>")
+        XCTAssertEqual(result.components(separatedBy: "<img").count - 1, 3, result)
+        XCTAssertTrue(result.contains("Caption 1"), result)
+    }
+
+    func testImageRunWithNewPicturesIsKept() throws {
+        let strip = (1...3).map { "<img src=\"https://img.example.com/a/photo-\($0)-original-file-name-abcdefghij.jpg\" alt=\"a\($0)\">" }.joined()
+        let other = "<img src=\"https://img.example.com/a/photo-1-original-file-name-abcdefghij.jpg\" alt=\"a1\">"
+        let result = try extract("<div>\(strip)</div><p>\(Self.storyText)</p>\(other)<p>\(Self.storyText) after</p>")
+        XCTAssertGreaterThanOrEqual(result.components(separatedBy: "<img").count - 1, 3, result)
+    }
 }
