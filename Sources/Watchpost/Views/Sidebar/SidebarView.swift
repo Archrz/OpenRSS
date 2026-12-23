@@ -50,6 +50,7 @@ struct SidebarView: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                newFolderDropZone.padding(.bottom, Style.space8)
                 smartRows
                 savedSearchRows
                 ForEach(sections, id: \.name) { section in
@@ -63,7 +64,6 @@ struct SidebarView: View {
                         }
                     }
                 }
-                newFolderDropZone.padding(.top, Style.space16)
             }
             .padding(.horizontal, Style.space8)
             .padding(.bottom, Style.space8)

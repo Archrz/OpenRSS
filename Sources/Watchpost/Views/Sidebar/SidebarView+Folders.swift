@@ -43,12 +43,13 @@ extension SidebarView {
         HStack(spacing: Style.space8) {
             Image(systemName: "folder.badge.plus").font(.ui(11))
                 .frame(width: Style.space16)
-            Text("Drop a feed here for a new folder").font(.ui(11)).lineLimit(1)
+            Text("Drop for new folder").font(.ui(11)).lineLimit(1)
             Spacer()
         }
         .foregroundStyle(.tertiary)
         .padding(.horizontal, Style.space8)
         .frame(height: Style.rowHeight)
+        .contentShape(Rectangle())
         .background(
             dropTarget == "new"
                 ? Color.accentColor.opacity(Style.washStrong) : .clear,
