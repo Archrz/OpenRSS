@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "OpenRSS",
+    name: "Watchpost",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "OpenRSS"),
-        .testTarget(name: "OpenRSSTests", dependencies: ["OpenRSS"]),
+        .executableTarget(name: "Watchpost"),
+        .testTarget(name: "WatchpostTests", dependencies: ["Watchpost"]),
     ]
 )
