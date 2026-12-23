@@ -140,6 +140,19 @@ final class FeatureSetTests: XCTestCase {
         XCTAssertEqual(library.savedFeed?.id, library.feeds.first?.id)
     }
 
+    func testRemoveSavedArticleOnlyTouchesSavedPages() async throws {
+        let library = try library([:])
+        let keep = try XCTUnwrap(
+            library.saveArticle(
+                link: "https://saved.test/keep", title: "Keep", html: "<p>body</p>"))
+        let drop = try XCTUnwrap(
+            library.saveArticle(
+                link: "https://saved.test/drop", title: "Drop", html: "<p>body</p>"))
+        library.removeSavedArticle(drop)
+        library.selectedFeed = try XCTUnwrap(library.savedFeed).id
+        XCTAssertEqual(library.articles.map(\.id), [keep])
+    }
+
     func testSettingsFileListsEveryPreference() throws {
         let url = URL(
             fileURLWithPath: NSTemporaryDirectory() + UUID().uuidString
@@ -159,6 +172,7 @@ final class FeatureSetTests: XCTestCase {
         }
     }
 }
+
 @MainActor
 final class SavedPagesTests: XCTestCase {
     private func library() throws -> (Library, Counter) {
@@ -221,7 +235,6 @@ final class SavedPagesTests: XCTestCase {
 
 @MainActor
 final class AlertInboxTests: XCTestCase {
-    func testMatchingNewArticlesLandInTheAlertsInbox() async throws {
     func testPlusRequiresEveryWord() {
         let entries = ["android+cve", "c++"]
         XCTAssertTrue(Prefs.matches(entries, in: "new cve hits android phones"))
@@ -229,6 +242,7 @@ final class AlertInboxTests: XCTestCase {
         XCTAssertTrue(Prefs.matches(entries, in: "why c++ still wins"))
     }
 
+    func testMatchingNewArticlesLandInTheAlertsInbox() async throws {
         UserDefaults.standard.set("outage, breach", forKey: Prefs.alertWordsKey)
         defer { UserDefaults.standard.removeObject(forKey: Prefs.alertWordsKey) }
         var items = [article("https://a.test/1", "Old news")]
@@ -265,12 +279,12 @@ final class SearchOperatorTests: XCTestCase {
         library.query = "cve+android -windows"
         await library.search()
         XCTAssertEqual(library.results.map(\.article.title), ["Android CVE patched"])
-    }
         XCTAssertEqual(library.searchPrompt, "Search all articles")
         library.selectedFeed = Library.starredID
         XCTAssertEqual(library.searchPrompt, "Search Starred")
         await library.search()
         XCTAssertTrue(library.results.isEmpty)
+    }
 }
 
 
@@ -326,7 +340,6 @@ final class SearchQualityTests: XCTestCase {
         let found3 = await titles(library, "顧客情報")
         XCTAssertEqual(found3, ["ノジマが顧客情報の漏えいを発表"])
     }
-}
 
     func testTyposAreCorrectedWhenNothingMatches() async throws {
         let library = try await library([
@@ -346,6 +359,7 @@ final class SearchQualityTests: XCTestCase {
         XCTAssertNil(editDistance("cat", "elephant", limit: 2))
         XCTAssertEqual(editDistance("receive", "recieve", limit: 2), 1)
     }
+}
 
 @MainActor
 final class ListLimitTests: XCTestCase {
@@ -369,4 +383,3 @@ final class ListLimitTests: XCTestCase {
         XCTAssertEqual(library.visibleArticles.count, 349)
     }
 }
-

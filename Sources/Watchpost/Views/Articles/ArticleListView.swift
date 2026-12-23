@@ -197,6 +197,12 @@ struct ArticleListView: View {
                     Divider()
                     Button("Open in Browser", action: article.openInBrowser)
                     Button("Copy Link", action: article.copyLink)
+                    if library.selectedFeed == library.savedFeed?.id {
+                        Divider()
+                        Button("Remove Saved Page", role: .destructive) {
+                            library.removeSavedArticle(article.id)
+                        }
+                    }
                 }
         }
     }

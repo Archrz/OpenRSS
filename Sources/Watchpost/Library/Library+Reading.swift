@@ -186,28 +186,29 @@ extension Library {
             + "<p class=\"meta\">The full article couldn’t be loaded here. Use Open in Browser to read the rest.</p>"
     }
 }
+
 extension Library {
     static let savedURL = "openrss://saved"
 
-    func readArticle(_ input: String) async -> String? {
     var savedFeed: Feed? { feeds.first { $0.url == Library.savedURL } }
 
+    func readArticle(_ input: String) async -> String? {
         var url = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if !url.contains("://") { url = "https://" + url }
         guard FeedURL.isWeb(url) else { return FeedError.badURL.errorDescription }
-        if let known = savedArticleID(link: url) {
         if var parts = URLComponents(string: url), parts.fragment != nil {
             parts.fragment = nil
             url = parts.string ?? url
         }
+        if let known = savedArticleID(link: url) {
             openSaved(known)
             return nil
         }
         let fetched = await ArticleExtractor.$lenient.withValue(true) {
             await ArticleExtractor.fetchPage(url)
         }
-        guard let page = fetched else {
         guard !Task.isCancelled else { return nil }
+        guard let page = fetched else {
             return "Couldn't find an article to read at that address."
         }
         let title =
@@ -238,6 +239,14 @@ extension Library {
         return savedArticleID(link: link)
     }
 
+    func removeSavedArticle(_ id: Int64) {
+        try? db.run(
+            "DELETE FROM articles WHERE id = ? AND feed_id IN (SELECT id FROM feeds WHERE url = ?)",
+            [id, Library.savedURL])
+        if selectedArticle == id { selectedArticle = nil }
+        reload()
+    }
+
     private func savedArticleID(link: String) -> Int64? {
         try? db.query(
             "SELECT a.id FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE f.url = ? AND a.link = ?",
@@ -251,4 +260,3 @@ extension Library {
         selectedArticle = id
     }
 }
-
