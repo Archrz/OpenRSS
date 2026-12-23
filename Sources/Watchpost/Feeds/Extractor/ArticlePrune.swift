@@ -67,7 +67,7 @@ extension ArticleExtractor {
         }
     }
 
-    private static func isIntroHeader(_ element: XMLElement) -> Bool {
+    static func isIntroHeader(_ element: XMLElement) -> Bool {
         keepIntroHeader && paragraphLength(element) >= Limit.introHeader
             && sequence(first: element.parent, next: { $0?.parent })
                 .contains { ($0 as? XMLElement).map { tag($0) == "article" } ?? false }

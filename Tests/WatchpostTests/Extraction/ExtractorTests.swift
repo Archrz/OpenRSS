@@ -508,6 +508,19 @@ final class ExtractorTests: XCTestCase {
         XCTAssertFalse(result.contains(">Site<"))
     }
 
+    func testLeadParagraphBesideTheBodySectionIsKept() throws {
+        let html = """
+            <html><body><main><article><div><header><h1>The Chosen Story Title</h1>\
+            <p>This lead paragraph summarises the whole story in one sentence for readers.</p></header>\
+            <section><p>\(Self.storyText)</p><p>\(Self.storyText) more</p></section></div></article></main></body></html>
+            """
+        let result = try XCTUnwrap(
+            ArticleExtractor.extract(
+                from: Data(html.utf8), title: "The Chosen Story Title"))
+        XCTAssertTrue(result.contains("lead paragraph summarises"))
+        XCTAssertFalse(result.contains("The Chosen Story Title"))
+    }
+
     func testImagePrefersLargestReasonableSrcset() throws {
         let html = """
             <html><body><article><h1>The Chosen Story Title</h1>\

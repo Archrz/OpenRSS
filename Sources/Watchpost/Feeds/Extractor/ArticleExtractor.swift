@@ -34,8 +34,16 @@ enum ArticleExtractor {
         else { return nil }
         var state = SerializeState()
         return ArticleTidy.clean(
-            (container.children ?? []).map { serialize($0, state: &state) }
+            (introHeader(before: container) + (container.children ?? []))
+                .map { serialize($0, state: &state) }
                 .joined())
+    }
+
+    private static func introHeader(before container: XMLElement) -> [XMLNode] {
+        guard keepIntroHeader else { return [] }
+        return ((container.parent as? XMLElement)?.children ?? [])
+            .prefix { $0 !== container }
+            .filter { ($0 as? XMLElement).map { tag($0) == "header" && isIntroHeader($0) } ?? false }
     }
 
     private static let nesting: Set<String> = [
