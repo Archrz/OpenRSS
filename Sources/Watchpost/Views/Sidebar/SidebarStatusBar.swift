@@ -7,11 +7,6 @@ struct SidebarStatusBar: View {
         VStack(spacing: 0) {
             Hairline()
             HStack(spacing: Style.space8) {
-                SettingsLink { Image(systemName: "gearshape") }
-                    .buttonStyle(.borderless)
-                    .help("Settings")
-                status
-                Spacer()
                 Button {
                     Task { await library.refreshAll() }
                 } label: {
@@ -20,6 +15,8 @@ struct SidebarStatusBar: View {
                 .buttonStyle(.borderless)
                 .disabled(library.isRefreshing)
                 .help("Refresh All")
+                status
+                Spacer()
             }
             .font(.ui(11))
             .foregroundStyle(.secondary)

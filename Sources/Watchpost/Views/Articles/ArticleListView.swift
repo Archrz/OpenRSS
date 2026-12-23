@@ -44,18 +44,18 @@ struct ArticleListView: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                if library.isRefreshing {
-                    ProgressView().controlSize(.small)
-                        .frame(width: 28, height: 28)
-                } else {
-                    BarButton(icon: "arrow.clockwise", help: "Refresh All") {
-                        Task { await library.refreshAll() }
-                    }
-                }
                 BarButton(icon: "checkmark.circle", help: "Mark All as Read") {
                     library.markFeedRead(library.selectedFeed)
                 }
                 .disabled(library.isSearching || library.unreadCount == 0)
+                SettingsLink {
+                    Image(systemName: "gearshape").font(.ui(13))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Settings")
             }
             .padding(.leading, 16 + leadingInset)
             .padding(.trailing, 12)
