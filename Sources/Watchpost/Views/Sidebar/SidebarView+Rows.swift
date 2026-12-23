@@ -12,6 +12,17 @@ extension SidebarView {
             count: library.totalUnread)
         smartRow("Digest", "text.justify.left", Library.digestID)
         smartRow("Starred", "star", Library.starredID)
+        if let saved = library.savedFeed {
+            smartRow(
+                "Saved Pages", "bookmark", saved.id,
+                count: library.unread[saved.id] ?? 0
+            )
+            .contextMenu {
+                Button("Remove Saved Pages…", role: .destructive) {
+                    feedToRemove = saved
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -67,6 +78,7 @@ extension SidebarView {
             0, Library.alertsID, Library.todayID, Library.unreadID,
             Library.digestID, Library.starredID,
         ]
+            + (library.savedFeed.map { [$0.id] } ?? [])
             + sections.flatMap { section -> [Int64] in
                 let header =
                     library.folders.firstIndex(of: section.folder).map {

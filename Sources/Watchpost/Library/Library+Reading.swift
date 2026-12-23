@@ -190,6 +190,8 @@ extension Library {
     static let savedURL = "openrss://saved"
 
     func readArticle(_ input: String) async -> String? {
+    var savedFeed: Feed? { feeds.first { $0.url == Library.savedURL } }
+
         var url = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if !url.contains("://") { url = "https://" + url }
         guard FeedURL.isWeb(url) else { return FeedError.badURL.errorDescription }
@@ -245,9 +247,7 @@ extension Library {
 
     private func openSaved(_ id: Int64) {
         reload()
-        if let feed = feeds.first(where: { $0.url == Library.savedURL }) {
-            selectedFeed = feed.id
-        }
+        if let feed = savedFeed { selectedFeed = feed.id }
         selectedArticle = id
     }
 }

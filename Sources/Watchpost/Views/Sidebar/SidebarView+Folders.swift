@@ -2,11 +2,12 @@ import SwiftUI
 
 extension SidebarView {
     var sections: [(name: String, folder: String, feeds: [Feed])] {
-        let loose = library.feeds.filter { $0.folder.isEmpty }
+        let listed = library.feeds.filter { $0.url != Library.savedURL }
+        let loose = listed.filter { $0.folder.isEmpty }
         let folders = library.folders.map { name in
             (
                 name: name, folder: name,
-                feeds: library.feeds.filter { $0.folder == name }
+                feeds: listed.filter { $0.folder == name }
             )
         }
         let head = library.folders.isEmpty ? "Feeds" : "Other"

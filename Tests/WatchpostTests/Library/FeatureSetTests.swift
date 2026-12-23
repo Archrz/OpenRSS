@@ -137,6 +137,7 @@ final class FeatureSetTests: XCTestCase {
         library.removeAllFeeds()
         XCTAssertEqual(library.feeds.count, 1)
         XCTAssertEqual(library.feeds.first?.url, Library.savedURL)
+        XCTAssertEqual(library.savedFeed?.id, library.feeds.first?.id)
     }
 
     func testSettingsFileListsEveryPreference() throws {
